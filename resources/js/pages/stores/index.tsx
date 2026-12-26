@@ -4,14 +4,18 @@ import { useState } from 'react';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import StoreDialog from '@/components/store-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { lastActive } from '@/lib/last-active';
+import { dueDate, lastActive, pausedSince } from '@/lib/last-active';
 import { peso } from '@/lib/utils';
 import { show } from '@/routes/stores';
 import type { Store } from '@/types';
 
-export default function Stores({ stores }: { stores: Store[] }) {
+type Props = { stores: Store[]; today: string };
+
+export default function Stores({ stores, today }: Props) {
     const [isAdding, setIsAdding] = useState(false);
+    const lateCount = stores.filter((store) => store.is_late).length;
 
     return (
         <>
@@ -19,7 +23,7 @@ export default function Stores({ stores }: { stores: Store[] }) {
 
             <Heading
                 title="Stores"
-                description={`${stores.length} ${stores.length === 1 ? 'store uses' : 'stores use'} this system`}
+                description={`${stores.length} ${stores.length === 1 ? 'store uses' : 'stores use'} this system${lateCount > 0 ? `, ${lateCount} ${lateCount === 1 ? 'is' : 'are'} late` : ''}`}
             >
                 <Button onClick={() => setIsAdding(true)}>
                     <Plus />
@@ -40,9 +44,20 @@ export default function Stores({ stores }: { stores: Store[] }) {
                                         <span className="text-xl font-medium">
                                             {store.name}
                                         </span>
-                                        <span className="text-sm text-muted-foreground">
-                                            {lastActive(store.last_active_at)}
-                                        </span>
+                                        {store.paused_at ? (
+                                            <Badge
+                                                variant="low"
+                                                className="text-sm"
+                                            >
+                                                {pausedSince(store.paused_at)}
+                                            </Badge>
+                                        ) : (
+                                            <span className="text-sm text-muted-foreground">
+                                                {lastActive(
+                                                    store.last_active_at,
+                                                )}
+                                            </span>
+                                        )}
                                     </span>
                                     <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
                                 </span>
@@ -63,6 +78,25 @@ export default function Stores({ stores }: { stores: Store[] }) {
                                             : 'products'}
                                     </span>
                                 </span>
+                                {store.monthly_fee && !store.paused_at && (
+                                    <span className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
+                                        <span className="tabular-nums">
+                                            {peso(store.monthly_fee)} a month
+                                        </span>
+                                        {store.is_late ? (
+                                            <Badge
+                                                variant="out"
+                                                className="text-sm"
+                                            >
+                                                {dueDate(store)}
+                                            </Badge>
+                                        ) : (
+                                            <span className="text-muted-foreground">
+                                                {dueDate(store)}
+                                            </span>
+                                        )}
+                                    </span>
+                                )}
                             </Link>
                         </li>
                     ))}
@@ -73,7 +107,9 @@ export default function Stores({ stores }: { stores: Store[] }) {
                 </div>
             )}
 
-            <StoreDialog open={isAdding} onOpenChange={setIsAdding} />
+            {isAdding && (
+                <StoreDialog open onOpenChange={setIsAdding} today={today} />
+            )}
         </>
     );
 }

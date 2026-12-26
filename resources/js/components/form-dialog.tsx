@@ -12,6 +12,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { newRequestCode } from '@/lib/request-code';
 
 export type DialogState = {
     open: boolean;
@@ -45,9 +46,11 @@ export default function FormDialog({
 }: Props) {
     const ref = useRef<FormComponentRef>(null);
     const [isLeaving, setIsLeaving] = useState(false);
+    const [requestCode, setRequestCode] = useState(newRequestCode);
 
     function close() {
         setIsLeaving(false);
+        setRequestCode(newRequestCode());
         onOpenChange(false);
     }
 
@@ -63,6 +66,16 @@ export default function FormDialog({
         <Dialog open={open} onOpenChange={requestClose}>
             <DialogContent
                 {...(!description && { 'aria-describedby': undefined })}
+                onEscapeKeyDown={(event) => {
+                    // An open calendar closes first, and the form stays.
+                    const popover =
+                        document.querySelector<HTMLElement>(':popover-open');
+
+                    if (popover) {
+                        event.preventDefault();
+                        popover.hidePopover();
+                    }
+                }}
             >
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
@@ -81,6 +94,11 @@ export default function FormDialog({
                 >
                     {({ errors, processing }) => (
                         <>
+                            <input
+                                type="hidden"
+                                name="request_code"
+                                value={requestCode}
+                            />
                             {children(errors)}
                             {isLeaving ? (
                                 <DialogFooter

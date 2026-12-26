@@ -4,6 +4,7 @@ import type { SubmitEvent } from 'react';
 import { useState } from 'react';
 import Field from '@/components/field';
 import InputError from '@/components/input-error';
+import { SwitchRadios } from '@/components/switch';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -28,11 +29,13 @@ export function cartTotal(lines: CartLine[]) {
 export default function Cart({
     lines,
     customers,
+    requestCode,
     onChange,
     onSaved,
 }: {
     lines: CartLine[];
     customers: Customer[];
+    requestCode: string;
     onChange: (product: Product, quantity: number) => void;
     onSaved: () => void;
 }) {
@@ -51,6 +54,7 @@ export default function Cart({
         router.post(
             store.url(),
             {
+                request_code: requestCode,
                 items: lines.map(({ product, quantity }) => ({
                     product_id: product.id,
                     quantity,
@@ -122,27 +126,16 @@ export default function Cart({
                 </output>
             </div>
 
-            <fieldset className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-                <legend className="sr-only">How they pay</legend>
-                {[
-                    { title: 'Cash', value: false },
-                    { title: 'Utang', value: true },
-                ].map(({ title, value }) => (
-                    <label
-                        key={title}
-                        className="flex h-11 cursor-pointer items-center justify-center rounded-md font-medium text-muted-foreground transition-colors hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
-                    >
-                        <input
-                            type="radio"
-                            name="how"
-                            checked={isUtang === value}
-                            onChange={() => setIsUtang(value)}
-                            className="sr-only"
-                        />
-                        {title}
-                    </label>
-                ))}
-            </fieldset>
+            <SwitchRadios
+                legend="How they pay"
+                name="how"
+                value={isUtang ? 'utang' : 'cash'}
+                options={[
+                    { title: 'Cash', value: 'cash' },
+                    { title: 'Utang', value: 'utang' },
+                ]}
+                onChange={(how) => setIsUtang(how === 'utang')}
+            />
 
             {isUtang && customers.length > 0 && (
                 <div className="grid gap-2">

@@ -23,10 +23,15 @@ class DashboardController extends Controller
             return to_route('stores.index');
         }
 
+        $store = $request->user()->store;
         $days = $request->integer('days') === 30 ? 30 : 7;
         $start = CarbonImmutable::today()->subDays($days - 1);
 
         return Inertia::render('dashboard', [
+            // From 3 days before the due date. Staff do not pay the fee, so they do not see it.
+            'fee' => $request->user()->isAdmin() && $store?->due_on?->lte(today()->addDays(3))
+                ? ['amount' => $store->monthly_fee, 'due_on' => $store->due_on->toDateString(), 'is_late' => $store->is_late]
+                : null,
             'days' => $days,
             'soldToday' => (float) Sale::query()->kept()->where('created_at', '>=', today())->sum('total'),
             'salesToday' => Sale::query()->kept()->where('created_at', '>=', today())->count(),
@@ -45,7 +50,9 @@ class DashboardController extends Controller
                 ->orderBy('products.name')
                 ->limit(5)
                 ->toBase()
-                ->get(),
+                ->get()
+                // MySQL gives a sum back as text.
+                ->map(fn (object $row): array => ['id' => $row->id, 'name' => $row->name, 'total' => (int) $row->total]),
             'productCount' => Product::query()->active()->count(),
             // Based on cost, which staff may not see.
             'stockValue' => $request->user()->isAdmin()

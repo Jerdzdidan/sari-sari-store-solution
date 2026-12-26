@@ -14,7 +14,11 @@ class PaymentController extends Controller
 {
     public function store(PaymentRequest $request, Customer $customer, SaleService $sales): RedirectResponse
     {
-        $payment = $sales->pay($customer, $request->user(), $request->string('amount')->toString());
+        $payment = $this->once($request, Payment::class, 'amount',
+            fn (): Payment => $sales->pay($customer, $request->user(), $request->string('amount')->toString()),
+            fn (Payment $payment): bool => $payment->customer_id === $customer->id
+                && (float) $payment->amount === $request->float('amount'),
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',

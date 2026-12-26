@@ -67,4 +67,20 @@ return [
 
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | History
+    |--------------------------------------------------------------------------
+    |
+    | The browser keeps a copy of every page for the Back button. Encrypted,
+    | nobody can read the copies after a log out. It only works over https.
+    |
+    */
+
+    'history' => [
+
+        'encrypt' => true,
+
+    ],
+
 ];

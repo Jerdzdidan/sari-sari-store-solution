@@ -29,7 +29,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'sku', 'cost', 'price', 'reorder_level', 'is_active'])]
-#[Hidden(['cost'])]
+#[Hidden(['cost', 'request_code'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */

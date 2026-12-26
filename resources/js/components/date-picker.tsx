@@ -14,14 +14,19 @@ import { cn } from '@/lib/utils';
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** Picks a day up to today. Days are text like "2026-12-26". */
+/** Picks a day up to `max`, which is today when left out. Days are text like "2026-12-26". */
 export default function DatePicker({
     value,
     today,
+    max = today,
+    label = 'Show another day, now',
     onChange,
 }: {
     value: string;
     today: string;
+    max?: string;
+    /** Read out before the day. */
+    label?: string;
     onChange: (day: string) => void;
 }) {
     const id = useId();
@@ -34,7 +39,7 @@ export default function DatePicker({
     const days = Array.from({ length: daysInMonth(first) }, (_, index) =>
         addDays(first, index),
     );
-    const upToToday = (day: string) => (day > today ? today : day);
+    const upToMax = (day: string) => (day > max ? max : day);
 
     function focusDay(day: string) {
         calendar.current
@@ -56,8 +61,8 @@ export default function DatePicker({
         if (next) {
             event.preventDefault();
             // The new month has to be on the page before its day can get the focus.
-            flushSync(() => setCursor(upToToday(next)));
-            focusDay(upToToday(next));
+            flushSync(() => setCursor(upToMax(next)));
+            focusDay(upToMax(next));
         }
     }
 
@@ -73,12 +78,13 @@ export default function DatePicker({
         <>
             <Button
                 ref={trigger}
+                type="button"
                 variant="outline"
                 popoverTarget={id}
                 className="h-10 px-4 text-base tabular-nums"
             >
                 <CalendarDays className="text-primary" />
-                <span className="sr-only">Show another day, now </span>
+                <span className="sr-only">{label} </span>
                 {value === today
                     ? 'Today'
                     : formatDay(value, {
@@ -103,9 +109,14 @@ export default function DatePicker({
                             box.left,
                             document.documentElement.clientWidth - 340,
                         );
-                        currentTarget.style.top = `${box.bottom + window.scrollY + 8}px`;
+                        // The calendar is at most 440px high, and has to fit above the bottom of a phone.
+                        const top = Math.min(
+                            box.bottom + 8,
+                            window.innerHeight - 440,
+                        );
+                        currentTarget.style.top = `${Math.max(12, top) + window.scrollY}px`;
                         currentTarget.style.left = `${Math.max(12, left)}px`;
-                        setCursor(upToToday(value));
+                        setCursor(upToMax(value));
                     }
                 }}
                 onToggle={({ newState }) => {
@@ -117,6 +128,7 @@ export default function DatePicker({
             >
                 <div className="mb-3 flex items-center justify-between">
                     <Button
+                        type="button"
                         variant="ghost"
                         size="icon"
                         aria-label="The month before"
@@ -128,13 +140,12 @@ export default function DatePicker({
                         {formatDay(first, { month: 'long', year: 'numeric' })}
                     </p>
                     <Button
+                        type="button"
                         variant="ghost"
                         size="icon"
                         aria-label="The next month"
-                        disabled={month >= today.slice(0, 7)}
-                        onClick={() =>
-                            setCursor(upToToday(addMonths(cursor, 1)))
-                        }
+                        disabled={month >= max.slice(0, 7)}
+                        onClick={() => setCursor(upToMax(addMonths(cursor, 1)))}
                     >
                         <ChevronRight />
                     </Button>
@@ -158,7 +169,7 @@ export default function DatePicker({
                             aria-label={formatDay(day, { dateStyle: 'full' })}
                             aria-pressed={day === value}
                             aria-current={day === today ? 'date' : undefined}
-                            disabled={day > today}
+                            disabled={day > max}
                             tabIndex={day === cursor ? 0 : -1}
                             onClick={() => pick(day)}
                             style={
@@ -181,6 +192,7 @@ export default function DatePicker({
 
                 {value !== today && (
                     <Button
+                        type="button"
                         variant="outline"
                         className="mt-4 w-full"
                         onClick={() => pick(today)}

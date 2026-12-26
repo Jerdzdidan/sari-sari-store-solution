@@ -36,11 +36,16 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        // The whole store, because CloseWhilePaused reads this same one.
+        $user = $request->user()?->loadMissing('store');
+        // Its people do not see the fee or the due date.
+        $user?->store?->setVisible(['id', 'name']);
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user()?->loadMissing('store:id,name'),
+                'user' => $user,
             ],
             'restockCount' => fn () => $request->user()
                 ? Product::query()->active()->needsRestock()->count()

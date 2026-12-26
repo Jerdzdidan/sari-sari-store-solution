@@ -1,11 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
-import { Minus, ReceiptText, Search } from 'lucide-react';
+import { Minus, ReceiptText } from 'lucide-react';
 import type { SubmitEvent } from 'react';
 import { useState } from 'react';
 import Cart, { cartTotal } from '@/components/cart';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import ProductTile from '@/components/product-tile';
+import SearchBox from '@/components/search-box';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -13,7 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { newRequestCode } from '@/lib/request-code';
 import { cn, peso } from '@/lib/utils';
 import { index as productsIndex } from '@/routes/products';
 import { index } from '@/routes/sales';
@@ -25,6 +26,8 @@ export default function Sell({ products, customers }: Props) {
     const [quantities, setQuantities] = useState<Record<number, number>>({});
     const [text, setText] = useState('');
     const [isPaying, setIsPaying] = useState(false);
+    // Kept here and not in the cart, because the cart goes away when its dialog closes.
+    const [requestCode, setRequestCode] = useState(newRequestCode);
     const query = text.trim().toLowerCase();
     const shown = products.filter(
         ({ name, sku }) =>
@@ -60,12 +63,14 @@ export default function Sell({ products, customers }: Props) {
         setQuantities({});
         setText('');
         setIsPaying(false);
+        setRequestCode(newRequestCode());
     }
 
     const cart = (
         <Cart
             lines={lines}
             customers={customers}
+            requestCode={requestCode}
             onChange={change}
             onSaved={reset}
         />
@@ -95,16 +100,13 @@ export default function Sell({ products, customers }: Props) {
             ) : (
                 <div className="grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[minmax(0,1fr)_24rem]">
                     <div>
-                        <form onSubmit={addMatch} className="relative mb-4">
-                            <Search className="absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
-                            <Input
-                                type="search"
+                        <form onSubmit={addMatch} className="mb-4">
+                            <SearchBox
                                 value={text}
                                 onChange={({ target }) => setText(target.value)}
                                 placeholder="Name, SKU or barcode"
                                 aria-label="Search products"
                                 autoComplete="off"
-                                className="pl-12"
                             />
                         </form>
                         <ul className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">

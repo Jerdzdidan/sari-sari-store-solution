@@ -32,12 +32,14 @@ class StockMovementController extends Controller
 
     public function store(StockMovementRequest $request, Product $product, StockService $stock): RedirectResponse
     {
-        $movement = $stock->record(
-            $product,
-            $request->user(),
-            MovementType::from($request->validated('type')),
-            $request->integer('quantity'),
-            $request->validated('reason'),
+        $type = MovementType::from($request->validated('type'));
+        $quantity = $request->integer('quantity');
+
+        $movement = $this->once($request, StockMovement::class, 'quantity',
+            fn (): StockMovement => $stock->record($product, $request->user(), $type, $quantity, $request->validated('reason')),
+            fn (StockMovement $movement): bool => $movement->product_id === $product->id
+                && $movement->type === $type
+                && $quantity === ($type === MovementType::Adjust ? $movement->stock_after : abs($movement->quantity_change)),
         );
 
         Inertia::flash('toast', [

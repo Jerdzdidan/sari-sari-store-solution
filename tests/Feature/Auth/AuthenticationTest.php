@@ -10,11 +10,20 @@ test('login screen can be rendered', function () {
     $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('login'));
 });
 
+test('the pages the browser kept can not be read after a log out', function () {
+    $this->actingAs(User::factory()->create());
+    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => expect($page->toArray())->toHaveKey('encryptHistory', true));
+
+    $this->post(route('logout'));
+
+    $this->get(route('login'))->assertInertia(fn (Assert $page) => expect($page->toArray())->toHaveKey('clearHistory', true));
+});
+
 test('guests are redirected to the login page', function (string $route) {
     $response = $this->get(route($route));
 
     $response->assertRedirect(route('login'));
-})->with(['dashboard', 'products.index', 'history', 'staff.index', 'account', 'sales.index', 'sales.create', 'customers.index', 'stores.index']);
+})->with(['dashboard', 'products.index', 'history', 'staff.index', 'account', 'sales.index', 'sales.create', 'customers.index', 'stores.index', 'paused']);
 
 test('users can authenticate using the login screen', function (string $username) {
     $user = User::factory()->create(['username' => 'nena']);

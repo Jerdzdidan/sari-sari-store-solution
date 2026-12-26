@@ -20,14 +20,19 @@ class StoreController extends Controller
     public function index(): Response
     {
         return Inertia::render('stores/index', [
-            'stores' => $this->withActivity()->orderBy('name')->orderBy('id')->get(),
+            // The late ones first, because the owner has to do something about them.
+            'stores' => $this->withActivity()->orderBy('name')->orderBy('id')->get()
+                ->append('is_late')
+                ->sortByDesc('is_late')
+                ->values(),
+            'today' => today()->toDateString(),
         ]);
     }
 
     public function store(StoreRequest $request): RedirectResponse
     {
         $store = DB::transaction(function () use ($request): Store {
-            $store = Store::create($request->safe()->only('name'));
+            $store = Store::create($request->safe()->only('name', 'monthly_fee', 'due_on'));
 
             $admin = new User([
                 'name' => $request->validated('admin_name'),
@@ -48,8 +53,11 @@ class StoreController extends Controller
     public function show(Store $store): Response
     {
         return Inertia::render('stores/show', [
-            'store' => $this->withActivity()->findOrFail($store->id),
+            'store' => $this->withActivity()->findOrFail($store->id)->append('is_late'),
             'staff' => $store->users()->orderBy('name')->orderBy('id')->get(),
+            // shortcut: only the newest 100 payments, page them when a store has more.
+            'payments' => $store->payments()->latest('id')->limit(100)->get(),
+            'today' => today()->toDateString(),
         ]);
     }
 
@@ -58,6 +66,27 @@ class StoreController extends Controller
         $store->update($request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Store saved']);
+
+        return back();
+    }
+
+    public function pause(Store $store): RedirectResponse
+    {
+        // A second tap keeps the first date.
+        $store->paused_at ??= now();
+        $store->save();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$store->name} paused"]);
+
+        return back();
+    }
+
+    public function resume(Store $store): RedirectResponse
+    {
+        $store->paused_at = null;
+        $store->save();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$store->name} is open again"]);
 
         return back();
     }

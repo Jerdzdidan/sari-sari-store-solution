@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Minus, Plus, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, Minus, Plus } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import EmptyState from '@/components/empty-state';
@@ -8,11 +8,12 @@ import ProductDialog from '@/components/product-dialog';
 import ProductMenu from '@/components/product-menu';
 import ProductTile from '@/components/product-tile';
 import ScrollList from '@/components/scroll-list';
+import SearchBox from '@/components/search-box';
 import StockBadge from '@/components/stock-badge';
 import StockDialog from '@/components/stock-dialog';
 import StockMeter from '@/components/stock-meter';
+import { SwitchLinks } from '@/components/switch';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { cn, peso } from '@/lib/utils';
 import { index, show } from '@/routes/products';
 import type { MovementType, Paginated, Product } from '@/types';
@@ -99,35 +100,27 @@ export default function ProductsIndex({ products, filters }: Props) {
             </Heading>
 
             <div className="mb-6 flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center">
-                <div className="relative md:w-96">
-                    <Search className="absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        defaultValue={filters.search}
-                        onChange={search}
-                        placeholder="Name or SKU"
-                        aria-label="Search products"
-                        className="pl-12"
-                    />
-                </div>
-                <nav
-                    aria-label="Filter products"
-                    className="flex gap-1 rounded-lg bg-muted p-1"
-                >
-                    <Filter title="All" value="" current={filters.show} />
-                    <Filter
-                        title="To restock"
-                        value="restock"
-                        current={filters.show}
-                    />
-                    {isAdmin && (
-                        <Filter
-                            title="Archived"
-                            value="archived"
-                            current={filters.show}
-                        />
-                    )}
-                </nav>
+                <SearchBox
+                    className="md:w-96"
+                    defaultValue={filters.search}
+                    onChange={search}
+                    placeholder="Name or SKU"
+                    aria-label="Search products"
+                />
+                <SwitchLinks
+                    label="Filter products"
+                    options={[
+                        { title: 'All', show: '' },
+                        { title: 'To restock', show: 'restock' },
+                        ...(isAdmin
+                            ? [{ title: 'Archived', show: 'archived' }]
+                            : []),
+                    ].map(({ title, show }) => ({
+                        title,
+                        href: index({ query: { show: show || undefined } }),
+                        isCurrent: show === filters.show,
+                    }))}
+                />
                 {/* The column headings sort on a wide screen. */}
                 <label className="flex items-center gap-3 text-sm text-muted-foreground @4xl:hidden">
                     Sort by
@@ -325,26 +318,6 @@ export default function ProductsIndex({ products, filters }: Props) {
                 />
             )}
         </>
-    );
-}
-
-function Filter({
-    title,
-    value,
-    current,
-}: {
-    title: string;
-    value: string;
-    current: string;
-}) {
-    return (
-        <Link
-            href={index({ query: { show: value || undefined } })}
-            aria-current={value === current ? 'page' : undefined}
-            className="flex h-10 flex-1 items-center justify-center rounded-md px-4 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current]:bg-card aria-[current]:text-foreground aria-[current]:shadow-xs"
-        >
-            {title}
-        </Link>
     );
 }
 

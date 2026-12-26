@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Field from '@/components/field';
 import type { DialogState } from '@/components/form-dialog';
 import FormDialog from '@/components/form-dialog';
+import { SwitchRadios } from '@/components/switch';
 import { Button } from '@/components/ui/button';
 import { movementTypes } from '@/lib/movement-types';
 import { cn } from '@/lib/utils';
@@ -63,30 +64,20 @@ export default function StockDialog({
         >
             {(errors) => (
                 <>
-                    <fieldset className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
-                        <legend className="sr-only">What changed</legend>
-                        {(['in', 'out', 'adjust'] as const).map((value) => {
-                            const { label, icon: Icon } = movementTypes[value];
-
-                            return (
-                                <label
-                                    key={value}
-                                    className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
-                                >
-                                    <input
-                                        type="radio"
-                                        name="type"
-                                        value={value}
-                                        checked={type === value}
-                                        onChange={() => changeType(value)}
-                                        className="sr-only"
-                                    />
-                                    <Icon className="size-4" />
-                                    {label}
-                                </label>
-                            );
-                        })}
-                    </fieldset>
+                    <SwitchRadios
+                        legend="What changed"
+                        name="type"
+                        value={type}
+                        options={(['in', 'out', 'adjust'] as const).map(
+                            (value) => ({
+                                value,
+                                title: movementTypes[value].label,
+                                icon: movementTypes[value].icon,
+                            }),
+                        )}
+                        onChange={changeType}
+                        className="text-sm"
+                    />
 
                     <div className="grid grid-cols-[auto_1fr_auto] gap-3">
                         <StepButton

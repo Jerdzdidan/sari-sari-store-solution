@@ -19,6 +19,22 @@ export type Store = {
     sales_count: number;
     sales_sum_total: string | number | null;
     last_active_at: string | null;
+    paused_at: string | null;
+    /** Without one the store is free, and nothing is due. */
+    monthly_fee: string | null;
+    /** A day like "2026-12-26". */
+    due_on: string | null;
+    is_late: boolean;
+};
+
+/** What a store paid the owner. */
+export type StorePayment = {
+    id: number;
+    amount: string;
+    months: number;
+    due_before: string;
+    created_at: string;
+    undone_at: string | null;
 };
 
 export type Product = {

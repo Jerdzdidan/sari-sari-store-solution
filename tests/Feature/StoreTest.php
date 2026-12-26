@@ -8,6 +8,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\SaleService;
 use App\Services\StockService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -100,6 +101,64 @@ test('the owner lands on the stores and can rename one', function () {
     expect($store->fresh()->name)->toBe('Bagong pangalan');
 });
 
+test('the owner pauses and resumes a store', function () {
+    $store = Store::factory()->create();
+    $this->actingAs(User::factory()->owner()->create());
+    $this->freezeSecond();
+    $pausedAt = now();
+
+    $this->patch(route('stores.pause', $store));
+    $this->travel(2)->days();
+    $this->patch(route('stores.pause', $store));
+
+    expect($store->fresh()->paused_at->equalTo($pausedAt))->toBeTrue();
+    $this->get(route('stores.show', $store))->assertOk()->assertInertia(fn (Assert $page) => $page->has('store.paused_at'));
+
+    $this->patch(route('stores.resume', $store));
+
+    expect($store->fresh()->paused_at)->toBeNull();
+});
+
+test('nobody in a paused store can use the app', function (string $role) {
+    ['admin' => $other, 'staff' => $user, 'product' => $product] = twoStores();
+    $user->forceFill(['role' => $role])->save();
+    $user->store->forceFill(['paused_at' => now()])->save();
+    $this->actingAs($user->fresh());
+
+    foreach (['dashboard', 'products.index', 'sales.create', 'customers.index', 'history', 'account', 'staff.index'] as $route) {
+        $this->get(route($route))->assertRedirect(route('paused'));
+    }
+    $this->post(route('sales.store'), [
+        'items' => [['product_id' => $product->id, 'quantity' => 1]], 'total' => 10, 'is_utang' => false,
+    ])->assertRedirect(route('paused'));
+    $this->getJson(route('products.search', ['q' => 'their']))->assertForbidden();
+    $this->get(route('paused'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('paused'));
+
+    $this->assertDatabaseCount('sales', 1);
+    $this->actingAs($other)->get(route('dashboard'))->assertOk();
+})->with(['admin', 'staff']);
+
+test('a paused store opens again with its records', function () {
+    ['staff' => $staff, 'product' => $product] = twoStores();
+    $staff->store->forceFill(['paused_at' => now()])->save();
+    $this->post(route('login.store'), ['username' => $staff->username, 'password' => 'password']);
+    $this->get(route('dashboard'))->assertRedirect(route('paused'));
+
+    $staff->store->forceFill(['paused_at' => null])->save();
+    Auth::forgetGuards();
+
+    $this->get(route('paused'))->assertRedirect(route('dashboard'));
+    $this->get(route('products.show', $product))->assertOk();
+});
+
+test('someone in a paused store can log out', function () {
+    $user = User::factory()->for(Store::factory()->state(['paused_at' => now()]))->create();
+
+    $this->actingAs($user)->post(route('logout'));
+
+    $this->assertGuest();
+});
+
 test('the owner manages the accounts of a store', function () {
     $store = Store::factory()->create();
     $this->actingAs(User::factory()->owner()->create());
@@ -129,6 +188,9 @@ test('only the owner reaches the stores', function (string $role, string $method
     ['POST', 'stores.store'],
     ['GET', 'stores.show'],
     ['PUT', 'stores.update'],
+    ['PATCH', 'stores.pause'],
+    ['PATCH', 'stores.resume'],
+    ['POST', 'stores.payments.store'],
 ]);
 
 test('the owner has no pages of a store', function (string $route) {

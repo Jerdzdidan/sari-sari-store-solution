@@ -1,14 +1,24 @@
+import { useState } from 'react';
+import DatePicker from '@/components/date-picker';
 import Field from '@/components/field';
 import type { DialogState } from '@/components/form-dialog';
 import FormDialog from '@/components/form-dialog';
+import InputError from '@/components/input-error';
+import { addMonths } from '@/lib/days';
 import { passwordHint } from '@/lib/utils';
 import { store as add, update } from '@/routes/stores';
 import type { Store } from '@/types';
 
+/** Render this only while it is open, so it starts from the saved fee every time. */
 export default function StoreDialog({
     store,
+    today,
     ...state
-}: DialogState & { store?: Store }) {
+}: DialogState & { store?: Store; today: string }) {
+    const [fee, setFee] = useState(store?.monthly_fee ?? '');
+    const firstDue = store?.due_on ?? addMonths(today, 1);
+    const [dueOn, setDueOn] = useState(firstDue);
+
     return (
         <FormDialog
             {...state}
@@ -19,6 +29,8 @@ export default function StoreDialog({
                     : 'It starts empty, with one admin who can add the staff'
             }
             form={store ? update.form(store.id) : add.form()}
+            // The form only notices typing. Undefined lets it decide.
+            isDirty={dueOn !== firstDue || undefined}
             submitLabel={store ? 'Save changes' : 'Add store'}
         >
             {(errors) => (
@@ -33,6 +45,37 @@ export default function StoreDialog({
                         required
                         error={errors.name}
                     />
+                    <Field
+                        label="Monthly fee"
+                        name="monthly_fee"
+                        type="number"
+                        inputMode="decimal"
+                        min={0.01}
+                        step="0.01"
+                        value={fee}
+                        onChange={({ target }) => setFee(target.value)}
+                        hint="In pesos. Leave it empty if the store is free"
+                        error={errors.monthly_fee}
+                    />
+                    {fee !== '' && (
+                        <div className="grid justify-items-start gap-2">
+                            <span
+                                aria-hidden="true"
+                                className="text-sm font-medium"
+                            >
+                                Next payment due
+                            </span>
+                            <DatePicker
+                                label="Next payment due"
+                                value={dueOn}
+                                today={today}
+                                max={addMonths(today, 24)}
+                                onChange={setDueOn}
+                            />
+                            <input type="hidden" name="due_on" value={dueOn} />
+                            <InputError message={errors.due_on} />
+                        </div>
+                    )}
                     {!store && (
                         <>
                             <Field

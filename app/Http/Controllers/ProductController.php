@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -68,7 +67,7 @@ class ProductController extends Controller
 
     public function store(ProductRequest $request, StockService $stock): RedirectResponse
     {
-        $product = DB::transaction(function () use ($request, $stock): Product {
+        $product = $this->once($request, Product::class, 'name', function () use ($request, $stock): Product {
             $product = Product::create($request->safe()->except('opening_stock'));
 
             if ($quantity = $request->integer('opening_stock')) {
@@ -76,7 +75,7 @@ class ProductController extends Controller
             }
 
             return $product;
-        });
+        }, fn (Product $product): bool => $product->name === $request->validated('name'));
 
         Inertia::flash('toast', [
             'type' => 'success',

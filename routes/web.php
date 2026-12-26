@@ -9,7 +9,10 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\StoreController;
+use App\Http\Controllers\StorePaymentController;
+use App\Http\Middleware\CloseWhilePaused;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::redirect('/', '/dashboard')->name('home');
 
@@ -27,9 +30,15 @@ Route::get('manifest.webmanifest', fn () => response()->json([
     ],
 ], headers: ['Content-Type' => 'application/manifest+json']))->name('manifest');
 
-Route::inertia('login', 'login')->middleware('guest')->name('login');
+// Everyone who logs out or loses access comes here, so the pages the browser kept for Back can not be read again.
+Route::get('login', function () {
+    Inertia::clearHistory();
 
-Route::middleware('auth')->group(function () {
+    return Inertia::render('login');
+})->middleware('guest')->name('login');
+
+Route::middleware(['auth', CloseWhilePaused::class])->group(function () {
+    Route::inertia('paused', 'paused')->name('paused');
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::inertia('account', 'account')->name('account');
@@ -40,6 +49,13 @@ Route::middleware('auth')->group(function () {
     Route::resource('stores', StoreController::class)
         ->only(['index', 'store', 'show', 'update'])
         ->middleware('can:owner');
+    Route::patch('stores/{store}/pause', [StoreController::class, 'pause'])->middleware('can:owner')->name('stores.pause');
+    Route::patch('stores/{store}/resume', [StoreController::class, 'resume'])->middleware('can:owner')->name('stores.resume');
+    Route::post('stores/{store}/payments', [StorePaymentController::class, 'store'])->middleware('can:owner')->name('stores.payments.store');
+    Route::patch('stores/{store}/payments/{payment}/undo', [StorePaymentController::class, 'undo'])
+        ->scopeBindings()
+        ->middleware('can:owner')
+        ->name('stores.payments.undo');
 
     // The owner manages the accounts of a store from the page of that store.
     Route::get('staff', [StaffController::class, 'index'])->middleware('can:admin')->name('staff.index');

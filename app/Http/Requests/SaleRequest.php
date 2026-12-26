@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Customer;
+use App\Models\Sale;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -20,6 +21,10 @@ class SaleRequest extends FormRequest
 
         $onlyForUtang = Rule::excludeIf(! $this->boolean('is_utang'));
 
+        // The first try already added the new customer, so their name is not taken by someone else.
+        $isSentAgain = $this->filled('request_code')
+            && Sale::query()->where('request_code', $this->input('request_code'))->exists();
+
         return [
             'items' => ['required', 'array', 'list', 'max:100'],
             'items.*.product_id' => ['required', 'integer', 'distinct'],
@@ -34,7 +39,7 @@ class SaleRequest extends FormRequest
             // Someone who is not on the list yet.
             'customer_name' => [
                 $onlyForUtang, 'nullable', 'prohibits:customer_id', 'string', 'max:255',
-                Rule::unique(Customer::class, 'name')->where($ofThisStore),
+                ...($isSentAgain ? [] : [Rule::unique(Customer::class, 'name')->where($ofThisStore)]),
             ],
         ];
     }

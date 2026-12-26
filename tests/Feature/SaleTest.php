@@ -99,6 +99,46 @@ test('cancelling a sale puts the goods back and takes it out of the totals', fun
         ->where('fastMovers.0.total', 1));
 });
 
+test('a sale can be cancelled after its product was archived', function () {
+    $staff = User::factory()->create();
+    $product = Product::factory()->create(['stock' => 10]);
+    $sale = app(SaleService::class)->record($staff, [$product->id => 4]);
+    $product->update(['is_active' => false]);
+
+    $this->actingAs($staff)->patch(route('sales.cancel', $sale))->assertSessionHasNoErrors();
+
+    expect($product->fresh()->stock)->toBe(10)
+        ->and($sale->fresh()->cancelled_at)->not->toBeNull();
+});
+
+test('cash that is given back later counts on the day it is given back', function () {
+    $staff = User::factory()->create();
+    $product = Product::factory()->create(['price' => 100, 'stock' => 10]);
+    $sales = app(SaleService::class);
+    $this->actingAs($staff);
+    $customer = Customer::create(['name' => 'Rosa', 'opening_balance' => 500]);
+    $cash = function (string $date): array {
+        $props = $this->get(route('sales.index', ['date' => $date]))->assertOk()->inertiaProps('totals');
+
+        return [(float) $props['cash'], (float) $props['givenBack']];
+    };
+    $this->travelTo('2026-12-25 10:00');
+    $sale = $sales->record($staff, [$product->id => 1]);
+    $utang = $sales->record($staff, [$product->id => 1], $customer);
+    $payment = $sales->pay($customer, $staff, '30');
+    $sales->cancel($sales->record($staff, [$product->id => 2]), $staff);
+
+    $this->travelTo('2026-12-26 10:00');
+    $sales->record($staff, [$product->id => 3]);
+    $this->patch(route('sales.cancel', $sale))->assertSessionHasNoErrors();
+    $this->patch(route('sales.cancel', $utang))->assertSessionHasNoErrors();
+    $this->patch(route('payments.undo', $payment))->assertSessionHasNoErrors();
+
+    expect($cash('2026-12-25'))->toBe([130.0, 0.0])
+        ->and($cash('2026-12-26'))->toBe([170.0, 130.0])
+        ->and($cash('2026-12-27'))->toBe([0.0, 0.0]);
+});
+
 test('only the seller or an admin can cancel a sale', function () {
     $product = Product::factory()->create();
     $sale = app(SaleService::class)->record(User::factory()->create(), [$product->id => 1]);
@@ -138,7 +178,7 @@ test('the day adds up its sales, utang, payments and profit', function () {
         ->component('sales/index')
         ->has('sales.data', 2)
         ->where('totals', fn ($totals) => $totals->all() == [
-            'count' => 2, 'sales' => 75, 'utang' => 25, 'paid' => 30, 'cash' => 80, 'profit' => 15,
+            'count' => 2, 'sales' => 75, 'utang' => 25, 'paid' => 30, 'cash' => 80, 'givenBack' => 0, 'profit' => 15,
         ]));
     $this->get(route('sales.index', ['date' => $yesterday]))->assertInertia(fn (Assert $page) => $page
         ->where('date', $yesterday)

@@ -25,6 +25,8 @@ type Props = {
         utang: number;
         paid: number;
         cash: number;
+        /** Cash of earlier days, returned after a cancel or an undone payment. */
+        givenBack: number;
         /** Only sent to an admin. */
         profit: number | null;
     };
@@ -111,7 +113,11 @@ export default function Sales({ date, today, totals, sales }: Props) {
                 <Figure
                     label="Cash received"
                     value={peso(totals.cash)}
-                    note={`With ${peso(totals.paid)} paid on utang`}
+                    note={
+                        totals.givenBack > 0
+                            ? `Less ${peso(totals.givenBack)} given back for earlier days`
+                            : `With ${peso(totals.paid)} paid on utang`
+                    }
                 />
                 <Figure
                     label="New utang"

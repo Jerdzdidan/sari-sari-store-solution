@@ -1,12 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
-import { ChevronRight, Plus, Search } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 import CustomerDialog from '@/components/customer-dialog';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import Initials from '@/components/initials';
+import SearchBox from '@/components/search-box';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { cn, peso } from '@/lib/utils';
 import { show } from '@/routes/customers';
 import type { Customer } from '@/types';
@@ -39,17 +39,13 @@ export default function Customers({ customers }: { customers: Customer[] }) {
             </Heading>
 
             {customers.length > 0 && (
-                <div className="relative mb-6 md:w-96">
-                    <Search className="absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        value={text}
-                        onChange={({ target }) => setText(target.value)}
-                        placeholder="Name"
-                        aria-label="Search customers"
-                        className="pl-12"
-                    />
-                </div>
+                <SearchBox
+                    className="mb-6 md:w-96"
+                    value={text}
+                    onChange={({ target }) => setText(target.value)}
+                    placeholder="Name"
+                    aria-label="Search customers"
+                />
             )}
 
             <div className="overflow-hidden rounded-2xl border bg-card">

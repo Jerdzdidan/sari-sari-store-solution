@@ -1,8 +1,9 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import MovementList from '@/components/movement-list';
 import ScrollList from '@/components/scroll-list';
+import { SwitchLinks } from '@/components/switch';
 import { movementTypes } from '@/lib/movement-types';
 import { history } from '@/routes';
 import type { Movement, MovementType, Paginated } from '@/types';
@@ -29,21 +30,15 @@ export default function History({ type, movements }: Props) {
                 description="Every stock change, with who made it and why"
             />
 
-            <nav
-                aria-label="Filter history"
-                className="mb-6 flex gap-1 rounded-lg bg-muted p-1 md:w-fit"
-            >
-                {filters.map(({ title, value }) => (
-                    <Link
-                        key={title}
-                        href={history({ query: { type: value ?? undefined } })}
-                        aria-current={value === type ? 'page' : undefined}
-                        className="flex h-10 flex-1 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current]:bg-card aria-[current]:text-foreground aria-[current]:shadow-xs md:px-5"
-                    >
-                        {title}
-                    </Link>
-                ))}
-            </nav>
+            <SwitchLinks
+                label="Filter history"
+                className="mb-6 md:w-fit"
+                options={filters.map(({ title, value }) => ({
+                    title,
+                    href: history({ query: { type: value ?? undefined } }),
+                    isCurrent: value === type,
+                }))}
+            />
 
             <div className="overflow-hidden rounded-2xl border bg-card">
                 <ScrollList

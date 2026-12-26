@@ -29,7 +29,8 @@ class StockService
             // Lock the row so two sales at the same time cannot both use the old count.
             $locked = Product::query()->lockForUpdate()->findOrFail($product->id);
 
-            if (! $locked->is_active) {
+            // A sale of a product that was archived later can still be cancelled.
+            if (! $locked->is_active && $sale === null) {
                 throw ValidationException::withMessages([
                     'quantity' => 'This product is archived. Restore it before changing its stock.',
                 ]);

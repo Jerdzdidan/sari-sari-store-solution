@@ -14,7 +14,9 @@ import ProductTile from '@/components/product-tile';
 import StockBadge from '@/components/stock-badge';
 import StockDialog from '@/components/stock-dialog';
 import StockMeter from '@/components/stock-meter';
+import { SwitchLinks } from '@/components/switch';
 import { Button } from '@/components/ui/button';
+import { longDay } from '@/lib/last-active';
 import { cn, peso } from '@/lib/utils';
 import { dashboard, history } from '@/routes';
 import { index as customers } from '@/routes/customers';
@@ -23,6 +25,8 @@ import { index as sales } from '@/routes/sales';
 import type { Movement, Product } from '@/types';
 
 type Props = {
+    /** Only sent to the admin, when the monthly fee is due soon or late. */
+    fee: { amount: string; due_on: string; is_late: boolean } | null;
     days: 7 | 30;
     soldToday: number;
     salesToday: number;
@@ -53,6 +57,7 @@ function comparison(now: number, before: number, days: number) {
 }
 
 export default function Dashboard({
+    fee,
     days,
     soldToday,
     salesToday,
@@ -91,6 +96,28 @@ export default function Dashboard({
             <Head title="Home" />
 
             <Heading title="Today" description={today.format(new Date())} />
+
+            {fee && (
+                <section
+                    className={cn(
+                        'mb-6 grid gap-1 rounded-2xl p-5 md:p-6',
+                        fee.is_late
+                            ? 'bg-out text-out-foreground'
+                            : 'border bg-card',
+                    )}
+                >
+                    <h2 className="text-lg font-medium">
+                        Your monthly fee {fee.is_late ? 'was' : 'is'} due{' '}
+                        {longDay(fee.due_on)}
+                    </h2>
+                    <p>
+                        It is {peso(fee.amount)} a month.{' '}
+                        {fee.is_late
+                            ? 'Please pay the person who set up this app, or your store may be paused. Your records are kept either way.'
+                            : 'You pay it to the person who set up this app.'}
+                    </p>
+                </section>
+            )}
 
             <div className="mb-6 grid grid-cols-2 gap-4 md:gap-6 @4xl:grid-cols-3">
                 <Figure
@@ -146,34 +173,23 @@ export default function Dashboard({
                     title="Stock movement"
                     className="@4xl:col-span-2"
                     action={
-                        <nav
-                            aria-label="Days in the chart"
-                            className="flex gap-1 rounded-lg bg-muted p-1"
-                        >
-                            {([7, 30] as const).map((option) => (
-                                <Link
-                                    key={option}
-                                    href={dashboard({
-                                        query: { days: option },
-                                    })}
-                                    only={[
-                                        'days',
-                                        'flow',
-                                        'wentOutBefore',
-                                        'fastMovers',
-                                    ]}
-                                    preserveScroll
-                                    preserveState
-                                    replace
-                                    aria-current={
-                                        option === days ? 'true' : undefined
-                                    }
-                                    className="flex h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current]:bg-card aria-[current]:text-foreground aria-[current]:shadow-xs"
-                                >
-                                    {option} days
-                                </Link>
-                            ))}
-                        </nav>
+                        <SwitchLinks
+                            label="Days in the chart"
+                            options={([7, 30] as const).map((option) => ({
+                                title: `${option} days`,
+                                href: dashboard({ query: { days: option } }),
+                                isCurrent: option === days,
+                                only: [
+                                    'days',
+                                    'flow',
+                                    'wentOutBefore',
+                                    'fastMovers',
+                                ],
+                                preserveScroll: true,
+                                preserveState: true,
+                                replace: true,
+                            }))}
+                        />
                     }
                 >
                     <div className="px-6 pb-6">

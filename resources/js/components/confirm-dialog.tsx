@@ -12,7 +12,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 
-/** Asks before something that can not be taken back. Render this only while it is open. */
+/** Asks before something that can not be taken back, or that stops other people. Render this only while it is open. */
 export default function ConfirmDialog({
     title,
     description,

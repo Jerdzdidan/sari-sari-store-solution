@@ -14,10 +14,15 @@ class StoreRequest extends FormRequest
 {
     /**
      * Fortify logs in with a lowercase username, so save it that way too.
+     * Without a fee there is nothing due, so an emptied fee also clears the date.
      */
     protected function prepareForValidation(): void
     {
-        $this->merge(['username' => Str::lower($this->string('username')->toString())]);
+        $this->merge([
+            'username' => Str::lower($this->string('username')->toString()),
+            'monthly_fee' => $this->input('monthly_fee'),
+            'due_on' => $this->filled('monthly_fee') ? $this->input('due_on') : null,
+        ]);
     }
 
     /**
@@ -29,6 +34,8 @@ class StoreRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
+            'monthly_fee' => ['nullable', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
+            'due_on' => ['nullable', 'required_with:monthly_fee', 'date_format:Y-m-d'],
             'admin_name' => [$isNew, 'required', 'string', 'max:255'],
             'username' => [$isNew, 'required', 'string', 'alpha_dash:ascii', 'max:50', Rule::unique(User::class)],
             'password' => [$isNew, 'required', 'string', Password::default()],

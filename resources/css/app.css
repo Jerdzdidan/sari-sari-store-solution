@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+
+@import 'tw-animate-css';
+
+@source '../views';
+
+/* The app is light only. This keeps the "dark:" classes in components/ui off when a phone is in dark mode. */
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+    --font-sans: 'Work Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-sign: 'Shrikhand', 'Work Sans', serif;
+
+    --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+
+    --radius-lg: var(--radius);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-sm: calc(var(--radius) - 4px);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+
+    --color-destructive: var(--destructive);
+
+    --color-low: var(--low);
+    --color-low-foreground: var(--low-foreground);
+    --color-out: var(--out);
+    --color-out-foreground: var(--out-foreground);
+    --color-mango: var(--mango);
+    --color-flow-out: var(--flow-out);
+    --color-flow-in: var(--flow-in);
+
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+}
+
+:root {
+    --background: #fafaf8;
+    --foreground: #1b2420;
+    --card: #ffffff;
+    --card-foreground: #1b2420;
+    --popover: #ffffff;
+    --popover-foreground: #1b2420;
+    --primary: #0f5c4a;
+    --primary-foreground: #ffffff;
+    --secondary: #f1f2ee;
+    --secondary-foreground: #1b2420;
+    --muted: #f1f2ee;
+    --muted-foreground: #5c6761;
+    --accent: #f1f2ee;
+    --accent-foreground: #1b2420;
+    --destructive: #b42a20;
+    /* Paubos na (low), ubos na (out) and the awning. Not for decoration. */
+    --low: #fdecc8;
+    --low-foreground: #6b4200;
+    --out: #fbe3df;
+    --out-foreground: #9a2318;
+    --mango: #f6b73c;
+    /* The two series of the chart on Home. */
+    --flow-out: #17805f;
+    --flow-in: #eda31f;
+    --border: rgb(27 36 32 / 0.1);
+    --input: #8a958f;
+    --ring: #0f5c4a;
+    --radius: 0.75rem;
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+
+    body {
+        @apply bg-background wrap-anywhere text-foreground;
+    }
+
+    kbd {
+        @apply rounded-sm border bg-muted px-1.5 py-0.5 font-sans text-xs font-medium whitespace-nowrap text-muted-foreground;
+    }
+
+    /* List cards clip their corners, so the focus outline goes inside the row. */
+    li > a {
+        outline-offset: -2px;
+    }
+}

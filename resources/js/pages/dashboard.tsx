@@ -1,9 +1,11 @@
+import type { InertiaLinkProps } from '@inertiajs/react';
 import { Head, Link } from '@inertiajs/react';
 import { Copy, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import EmptyState from '@/components/empty-state';
+import Figure from '@/components/figure';
 import type { FlowDay } from '@/components/flow-chart';
 import FlowChart, { Swatch } from '@/components/flow-chart';
 import Heading from '@/components/heading';
@@ -15,11 +17,17 @@ import StockMeter from '@/components/stock-meter';
 import { Button } from '@/components/ui/button';
 import { cn, peso } from '@/lib/utils';
 import { dashboard, history } from '@/routes';
+import { index as customers } from '@/routes/customers';
 import { index, show } from '@/routes/products';
+import { index as sales } from '@/routes/sales';
 import type { Movement, Product } from '@/types';
 
 type Props = {
     days: 7 | 30;
+    soldToday: number;
+    salesToday: number;
+    /** All the utang that is not paid yet. */
+    owed: number;
     flow: FlowDay[];
     /** Pieces that went out in the same number of days before these. */
     wentOutBefore: number;
@@ -46,6 +54,9 @@ function comparison(now: number, before: number, days: number) {
 
 export default function Dashboard({
     days,
+    soldToday,
+    salesToday,
+    owed,
     flow,
     wentOutBefore,
     fastMovers,
@@ -79,19 +90,21 @@ export default function Dashboard({
         <>
             <Head title="Home" />
 
-            <Heading
-                title="Stock today"
-                description={today.format(new Date())}
-            />
+            <Heading title="Today" description={today.format(new Date())} />
 
-            <div
-                className={cn(
-                    'mb-6 grid grid-cols-2 gap-4 md:gap-6',
-                    stockValue !== null
-                        ? '@4xl:grid-cols-4'
-                        : '@4xl:grid-cols-3',
-                )}
-            >
+            <div className="mb-6 grid grid-cols-2 gap-4 md:gap-6 @4xl:grid-cols-3">
+                <Figure
+                    label="Benta today"
+                    value={peso(soldToday)}
+                    note={`${salesToday} ${salesToday === 1 ? 'sale' : 'sales'}`}
+                    href={sales()}
+                />
+                <Figure
+                    label="Utang"
+                    value={peso(owed)}
+                    note="Still to be paid to you"
+                    href={customers()}
+                />
                 <Figure
                     label="To restock"
                     value={restockCount}
@@ -116,9 +129,7 @@ export default function Dashboard({
                     label="Went out"
                     value={wentOut.toLocaleString('en-PH')}
                     note={comparison(wentOut, wentOutBefore, days)}
-                    className={cn(
-                        stockValue === null && 'col-span-2 @4xl:col-span-1',
-                    )}
+                    className={cn(stockValue === null && 'col-span-2')}
                 />
                 {stockValue !== null && (
                     <Figure
@@ -322,45 +333,6 @@ export default function Dashboard({
     );
 }
 
-type Href = { url: string; method: 'get' };
-
-function Figure({
-    label,
-    value,
-    note,
-    href,
-    className,
-}: {
-    label: string;
-    value: ReactNode;
-    note: string;
-    href?: Href;
-    className?: string;
-}) {
-    const style = cn(
-        'grid content-start gap-3 rounded-2xl border bg-card p-5 transition-colors md:p-6',
-        href && 'hover:bg-muted',
-        className,
-    );
-    const content = (
-        <>
-            <span className="text-base font-medium">{label}</span>
-            <span className="text-3xl leading-none font-medium tabular-nums lg:text-4xl">
-                {value}
-            </span>
-            <span className="text-sm opacity-90">{note}</span>
-        </>
-    );
-
-    return href ? (
-        <Link href={href} className={style}>
-            {content}
-        </Link>
-    ) : (
-        <div className={style}>{content}</div>
-    );
-}
-
 function Panel({
     title,
     note,
@@ -393,7 +365,7 @@ function Panel({
     );
 }
 
-function SeeAll({ href }: { href: Href }) {
+function SeeAll({ href }: { href: InertiaLinkProps['href'] }) {
     return (
         <Link
             href={href}

@@ -4,14 +4,17 @@ namespace Database\Seeders;
 
 use App\Enums\MovementType;
 use App\Enums\Role;
-use App\Models\Product;
+use App\Models\Customer;
 use App\Models\StockMovement;
+use App\Models\Store;
 use App\Models\User;
+use App\Services\SaleService;
 use App\Services\StockService;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
@@ -19,22 +22,38 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * In production this only creates the admin, with a random password.
-     * Everywhere else it also adds a staff account and demo products.
+     * In production this only creates the owner, with a random password.
+     * Everywhere else it also adds a demo store with an admin, a staff account and two months of sales.
      */
-    public function run(StockService $stock): void
+    public function run(StockService $stock, SaleService $sales): void
     {
         $live = app()->isProduction();
         $password = $live ? Str::password(16) : 'password';
-        $admin = $this->user($live ? 'Admin' : 'Aling Nena', 'admin', $password, Role::Admin);
+        $this->user('Owner', 'owner', $password, Role::Owner);
 
-        $this->command->info("Log in as admin with this password: {$password}");
+        $this->command->info("Log in as owner with this password: {$password}");
 
         if ($live) {
             return;
         }
 
-        $staff = $this->user('Jun Santos', 'staff', $password, Role::Staff);
+        // One transaction is many times faster than one for each sale.
+        DB::transaction(fn () => $this->demoStore($stock, $sales, $password));
+    }
+
+    private function demoStore(StockService $stock, SaleService $sales, string $password): void
+    {
+        $store = Store::create(['name' => 'Tindahan ni Aling Nena']);
+        $admin = $this->user('Aling Nena', 'admin', $password, Role::Admin, $store);
+        $staff = $this->user('Jun Santos', 'staff', $password, Role::Staff, $store);
+
+        $customers = array_map(function (array $row) use ($store): Customer {
+            $customer = new Customer(['name' => $row[0], 'opening_balance' => $row[1]]);
+            $customer->store_id = $store->id;
+            $customer->save();
+
+            return $customer;
+        }, [['Mang Tonyo', 150], ['Ate Baby', 0], ['Kuya Rey', 85.50], ['Aling Marites', 0]]);
 
         mt_srand(26); // The same demo shop every time.
 
@@ -57,7 +76,7 @@ class DatabaseSeeder extends Seeder
             ['Surf Powder 65g', 'SOP-02', 6.90, 9, 30, 90, 12],
             ['Itlog, per piece', 'EGG-01', 7.50, 9, 30, 120, 18],
         ] as [$name, $sku, $cost, $price, $reorderLevel, $quantity, $usualSale]) {
-            $product = Product::create([
+            $product = $store->products()->create([
                 'name' => $name,
                 'sku' => $sku,
                 'cost' => $cost,
@@ -73,47 +92,75 @@ class DatabaseSeeder extends Seeder
 
         // Two months of trade. Each product sells every third day and is delivered when it runs low.
         for ($daysAgo = 60; $daysAgo >= 0; $daysAgo--) {
+            $day = now()->subDays($daysAgo);
+            $toSell = [];
+
             foreach ($products as $row => [$product, $delivery, $usualSale]) {
                 if (($daysAgo + $row) % 3 !== 0) {
                     continue;
                 }
 
-                $time = now()->subDays($daysAgo)->subMinutes(200 - $row * 12);
                 $left = $product->refresh()->stock;
 
                 // Most deliveries stopped a week ago, so the demo has something to restock.
                 if ($left <= $product->reorder_level && ($daysAgo > 8 || $row % 3 === 0)) {
-                    $this->at($time->subHour(), fn () => $stock->record(
+                    $this->at($day->subHours(5), fn () => $stock->record(
                         $product, $admin, MovementType::In, $delivery, 'Delivery',
                     ));
                     $left += $delivery;
                 }
 
-                $weekend = $time->isWeekend() ? 1.4 : 1;
-                $isDamaged = mt_rand(1, 12) === 1;
-                $sold = min($left, $isDamaged ? 2 : (int) round($usualSale * $weekend * mt_rand(60, 140) / 100));
-
-                if ($sold > 0) {
-                    $this->at($time, fn () => $stock->record(
-                        $product, $staff, MovementType::Out, $sold, $isDamaged ? 'Damaged' : 'Sold',
+                if ($left > 2 && mt_rand(1, 12) === 1) {
+                    $this->at($day->subHours(4), fn () => $stock->record(
+                        $product, $staff, MovementType::Out, 2, 'Damaged',
                     ));
+
+                    continue;
+                }
+
+                $weekend = $day->isWeekend() ? 1.4 : 1;
+                $toSell[$product->id] = min($left, (int) round($usualSale * $weekend * mt_rand(60, 140) / 100));
+            }
+
+            // One neighbor after another, each with one to three products.
+            for ($minute = 200; $toSell = array_filter($toSell); $minute -= 7) {
+                $basket = [];
+
+                foreach (array_slice(array_keys($toSell), mt_rand(0, count($toSell) - 1), mt_rand(1, 3)) as $id) {
+                    $basket[$id] = min($toSell[$id], mt_rand(1, 5));
+                    $toSell[$id] -= $basket[$id];
+                }
+
+                $customer = mt_rand(1, 8) === 1 ? $customers[mt_rand(0, 3)] : null;
+                $this->at($day->subMinutes(max(1, $minute)), fn () => $sales->record($staff, $basket, $customer));
+            }
+
+            // Payday is every 15 days. Most of the utang is paid then.
+            if ($daysAgo % 15 === 4) {
+                foreach ($customers as $customer) {
+                    $owed = (int) Customer::query()->withBalance()->findOrFail($customer->id)->balance;
+
+                    if ($owed > 20) {
+                        $this->at($day, fn () => $sales->pay($customer, $admin, (string) intdiv($owed * 4, 5)));
+                    }
                 }
             }
         }
     }
 
     /**
-     * @param  Closure(): StockMovement  $callback
+     * @param  Closure(): mixed  $callback
      */
     private function at(CarbonImmutable $time, Closure $callback): void
     {
         CarbonImmutable::withTestNow($time, $callback);
     }
 
-    private function user(string $name, string $username, string $password, Role $role): User
+    private function user(string $name, string $username, string $password, Role $role, ?Store $store = null): User
     {
         $user = new User(['name' => $name, 'username' => $username, 'password' => $password]);
         $user->role = $role;
+        $user->store_id = $store?->id;
         $user->save();
 
         return $user;

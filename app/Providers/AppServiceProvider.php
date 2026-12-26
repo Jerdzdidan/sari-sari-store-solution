@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -28,7 +29,16 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
 
+        Gate::define('owner', fn (User $user): bool => $user->isOwner());
         Gate::define('admin', fn (User $user): bool => $user->isAdmin());
+        Gate::define('manage-staff', fn (User $user): bool => $user->isOwner() || $user->isAdmin());
+        // The pages of a store, which mean nothing to someone without one.
+        Gate::define('work-in-store', fn (User $user): bool => $user->store_id !== null);
+
+        // An account of another store is not found, as if it did not exist.
+        Route::bind('staff', fn (string $id): User => User::query()
+            ->managedBy(request()->user() ?? abort(404))
+            ->findOrFail($id));
     }
 
     /**

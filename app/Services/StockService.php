@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\MovementType;
 use App\Models\Product;
+use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -22,9 +23,9 @@ class StockService
      *
      * @throws ValidationException
      */
-    public function record(Product $product, User $user, MovementType $type, int $quantity, ?string $reason = null): StockMovement
+    public function record(Product $product, User $user, MovementType $type, int $quantity, ?string $reason = null, ?Sale $sale = null): StockMovement
     {
-        return DB::transaction(function () use ($product, $user, $type, $quantity, $reason): StockMovement {
+        return DB::transaction(function () use ($product, $user, $type, $quantity, $reason, $sale): StockMovement {
             // Lock the row so two sales at the same time cannot both use the old count.
             $locked = Product::query()->lockForUpdate()->findOrFail($product->id);
 
@@ -46,13 +47,16 @@ class StockService
                 ]);
             }
 
-            $movement = $locked->movements()->create([
+            $movement = $locked->movements()->make([
                 'user_id' => $user->id,
                 'type' => $type,
                 'quantity_change' => $stockAfter - $locked->stock,
                 'stock_after' => $stockAfter,
                 'reason' => $reason,
             ]);
+            $movement->store_id = $locked->store_id;
+            $movement->sale_id = $sale?->id;
+            $movement->save();
 
             $locked->stock = $stockAfter;
             $locked->save();
@@ -76,6 +80,13 @@ class StockService
             if ($newest === null || ! $newest->is($movement)) {
                 throw ValidationException::withMessages([
                     'undo' => 'The stock has changed since then, so this can no longer be undone.',
+                ]);
+            }
+
+            // The sale would keep its money while the goods are back on the shelf.
+            if ($newest->sale_id !== null) {
+                throw ValidationException::withMessages([
+                    'undo' => 'This came from a sale. Cancel the sale instead.',
                 ]);
             }
 

@@ -11,7 +11,8 @@ export const movementTypes = {
         label: 'Stock out',
         icon: Minus,
         question: 'How many went out?',
-        reasons: ['Sold', 'Damaged', 'Expired', 'Home use'],
+        // Not "Sold". That goes through Benta, which also saves the money.
+        reasons: ['Damaged', 'Expired', 'Home use'],
     },
     adjust: {
         label: 'Count',

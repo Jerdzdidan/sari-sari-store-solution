@@ -26,7 +26,8 @@ export default function CommandPalette({
     open,
     onOpenChange,
     actions,
-}: DialogState & { actions: PaletteAction[] }) {
+    hasProducts,
+}: DialogState & { actions: PaletteAction[]; hasProducts: boolean }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
@@ -36,6 +37,7 @@ export default function CommandPalette({
                 <DialogTitle className="sr-only">Search</DialogTitle>
                 <Palette
                     actions={actions}
+                    hasProducts={hasProducts}
                     onClose={() => onOpenChange(false)}
                 />
             </DialogContent>
@@ -45,9 +47,11 @@ export default function CommandPalette({
 
 function Palette({
     actions,
+    hasProducts,
     onClose,
 }: {
     actions: PaletteAction[];
+    hasProducts: boolean;
     onClose: () => void;
 }) {
     const [text, setText] = useState('');
@@ -60,7 +64,7 @@ function Palette({
     const found = query ? products : [];
 
     useEffect(() => {
-        if (!query) {
+        if (!query || !hasProducts) {
             return;
         }
 
@@ -87,7 +91,7 @@ function Palette({
             window.clearTimeout(timer);
             request.abort();
         };
-    }, [query]);
+    }, [query, hasProducts]);
 
     return (
         <Command
@@ -101,7 +105,11 @@ function Palette({
                 <Command.Input
                     value={text}
                     onValueChange={setText}
-                    placeholder="Search products and actions"
+                    placeholder={
+                        hasProducts
+                            ? 'Search products and actions'
+                            : 'Search actions'
+                    }
                     className="h-16 w-full bg-transparent text-lg outline-none placeholder:text-muted-foreground"
                 />
                 <kbd className="hidden sm:block">Esc</kbd>

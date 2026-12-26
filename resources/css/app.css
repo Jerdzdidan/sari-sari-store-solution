@@ -7,6 +7,9 @@
 /* The app is light only. This keeps the "dark:" classes in components/ui off when a phone is in dark mode. */
 @custom-variant dark (&:is(.dark *));
 
+/* A touch screen, with the app still in a browser tab. */
+@custom-variant installable (@media (pointer: coarse) and (display-mode: browser));
+
 @theme {
     --font-sans: 'Work Sans', ui-sans-serif, system-ui, sans-serif;
     --font-sign: 'Shrikhand', 'Work Sans', serif;
@@ -95,6 +98,13 @@
 
     kbd {
         @apply rounded-sm border bg-muted px-1.5 py-0.5 font-sans text-xs font-medium whitespace-nowrap text-muted-foreground;
+    }
+
+    /* Tailwind leaves these with the plain arrow. The label is the one around a checkbox. */
+    button:not(:disabled),
+    select:not(:disabled),
+    label:has(button) {
+        cursor: pointer;
     }
 
     /* List cards clip their corners, so the focus outline goes inside the row. */

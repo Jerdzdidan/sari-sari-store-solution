@@ -4,14 +4,14 @@ use App\Models\Product;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
-test('a live shop is seeded with one admin and no known password', function () {
+test('a live system is seeded with one owner and no known password', function () {
     app()->detectEnvironment(fn () => 'production');
 
     $this->artisan('db:seed', ['--force' => true])->assertSuccessful();
 
-    $admin = User::sole();
-    expect($admin->isAdmin())->toBeTrue()
-        ->and(Hash::check('password', $admin->password))->toBeFalse();
+    $owner = User::sole();
+    expect($owner->isOwner())->toBeTrue()
+        ->and(Hash::check('password', $owner->password))->toBeFalse();
     $this->assertDatabaseEmpty('products');
 });
 

@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\MovementType;
+use App\Models\Customer;
 use App\Models\Product;
+use App\Models\Sale;
 use App\Models\StockMovement;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -13,13 +16,22 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): Response|RedirectResponse
     {
+        // Everyone lands here after logging in, and the owner has no store to show.
+        if ($request->user()->isOwner()) {
+            return to_route('stores.index');
+        }
+
         $days = $request->integer('days') === 30 ? 30 : 7;
         $start = CarbonImmutable::today()->subDays($days - 1);
 
         return Inertia::render('dashboard', [
             'days' => $days,
+            'soldToday' => (float) Sale::query()->kept()->where('created_at', '>=', today())->sum('total'),
+            'salesToday' => Sale::query()->kept()->where('created_at', '>=', today())->count(),
+            // Someone who paid too much does not lower what the others owe.
+            'owed' => (float) Customer::query()->withBalance()->get()->sum(fn (Customer $customer): float => max(0.0, (float) $customer->balance)),
             'flow' => $this->flow($start, $days),
             'wentOutBefore' => $this->wentOut($start->subDays($days), $start),
             'fastMovers' => StockMovement::query()

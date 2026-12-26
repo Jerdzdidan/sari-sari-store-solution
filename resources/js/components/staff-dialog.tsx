@@ -11,19 +11,21 @@ const roles = [
     {
         value: 'staff',
         title: 'Staff',
-        description: 'Sees the paninda and records stock changes',
+        description: 'Sells, and records utang and stock changes',
     },
     {
         value: 'admin',
         title: 'Admin',
-        description: 'Also sees costs, edits products and manages accounts',
+        description:
+            'Also sees costs and profit, edits products and manages accounts',
     },
 ];
 
 export default function StaffDialog({
     staff,
+    storeId,
     ...state
-}: DialogState & { staff?: User }) {
+}: DialogState & { staff?: User; storeId?: number }) {
     const isSelf = staff?.id === usePage().props.auth.user.id;
 
     return (
@@ -35,6 +37,9 @@ export default function StaffDialog({
         >
             {(errors) => (
                 <>
+                    {storeId && (
+                        <input type="hidden" name="store_id" value={storeId} />
+                    )}
                     <Field
                         label="Name"
                         name="name"

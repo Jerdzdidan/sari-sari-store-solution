@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Product;
+use App\Models\Store;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,6 +19,8 @@ class ProductFactory extends Factory
     public function definition(): array
     {
         return [
+            // The store that is already there, so users and products made apart still belong together.
+            'store_id' => fn () => Store::query()->first() ?? Store::factory(),
             'name' => fake()->words(3, true),
             'sku' => fake()->unique()->numerify('SKU-#####'),
             'cost' => 10,

@@ -1,10 +1,14 @@
 <?php
 
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StockMovementController;
+use App\Http\Controllers\StoreController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard')->name('home');
@@ -27,22 +31,42 @@ Route::inertia('login', 'login')->middleware('guest')->name('login');
 
 Route::middleware('auth')->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
-    Route::get('history', [StockMovementController::class, 'index'])->name('history');
 
     Route::inertia('account', 'account')->name('account');
     Route::put('account/password', [PasswordController::class, 'update'])
         ->middleware('throttle:6,1')
         ->name('password.update');
 
-    Route::middleware('can:admin')->group(function () {
-        Route::resource('products', ProductController::class)->only(['store', 'update', 'destroy']);
-        Route::patch('products/{product}/restore', [ProductController::class, 'restore'])->name('products.restore');
-        Route::resource('staff', StaffController::class)->except(['show', 'create', 'edit']);
-    });
+    Route::resource('stores', StoreController::class)
+        ->only(['index', 'store', 'show', 'update'])
+        ->middleware('can:owner');
 
-    // Above "products/{product}", so "search" is not read as a product id.
-    Route::get('products/search', [ProductController::class, 'search'])->name('products.search');
-    Route::resource('products', ProductController::class)->only(['index', 'show']);
-    Route::resource('products.movements', StockMovementController::class)->only('store');
-    Route::patch('movements/{movement}/undo', [StockMovementController::class, 'undo'])->name('movements.undo');
+    // The owner manages the accounts of a store from the page of that store.
+    Route::get('staff', [StaffController::class, 'index'])->middleware('can:admin')->name('staff.index');
+    Route::resource('staff', StaffController::class)
+        ->only(['store', 'update', 'destroy'])
+        ->middleware('can:manage-staff');
+
+    Route::middleware('can:work-in-store')->group(function () {
+        Route::get('history', [StockMovementController::class, 'index'])->name('history');
+
+        Route::middleware('can:admin')->group(function () {
+            Route::resource('products', ProductController::class)->only(['store', 'update', 'destroy']);
+            Route::patch('products/{product}/restore', [ProductController::class, 'restore'])->name('products.restore');
+            Route::put('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+        });
+
+        // Above "products/{product}", so "search" is not read as a product id.
+        Route::get('products/search', [ProductController::class, 'search'])->name('products.search');
+        Route::resource('products', ProductController::class)->only(['index', 'show']);
+        Route::resource('products.movements', StockMovementController::class)->only('store');
+        Route::patch('movements/{movement}/undo', [StockMovementController::class, 'undo'])->name('movements.undo');
+
+        Route::resource('sales', SaleController::class)->only(['index', 'create', 'store']);
+        Route::patch('sales/{sale}/cancel', [SaleController::class, 'cancel'])->name('sales.cancel');
+
+        Route::resource('customers', CustomerController::class)->only(['index', 'store', 'show']);
+        Route::resource('customers.payments', PaymentController::class)->only('store');
+        Route::patch('payments/{payment}/undo', [PaymentController::class, 'undo'])->name('payments.undo');
+    });
 });

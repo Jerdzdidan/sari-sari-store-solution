@@ -11,16 +11,19 @@ use Inertia\Response;
 
 class StaffController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
         return Inertia::render('staff/index', [
-            'staff' => User::query()->orderBy('name')->orderBy('id')->get(),
+            'staff' => User::query()->managedBy($request->user())->orderBy('name')->orderBy('id')->get(),
         ]);
     }
 
     public function store(StaffRequest $request): RedirectResponse
     {
-        return $this->save($request, new User);
+        $staff = new User;
+        $staff->store_id = $request->validated('store_id', $request->user()->store_id);
+
+        return $this->save($request, $staff);
     }
 
     public function update(StaffRequest $request, User $staff): RedirectResponse
@@ -36,17 +39,24 @@ class StaffController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Account removed')]);
 
-        return to_route('staff.index');
+        return $this->toAccounts($request, $staff);
     }
 
     private function save(StaffRequest $request, User $staff): RedirectResponse
     {
-        $staff->fill($request->safe()->except('role'));
+        $staff->fill($request->safe()->except('role', 'store_id'));
         $staff->role = $request->validated('role', $staff->role);
         $staff->save();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Account saved')]);
 
-        return to_route('staff.index');
+        return $this->toAccounts($request, $staff);
+    }
+
+    private function toAccounts(Request $request, User $staff): RedirectResponse
+    {
+        return $request->user()->isOwner()
+            ? to_route('stores.show', $staff->store_id)
+            : to_route('staff.index');
     }
 }

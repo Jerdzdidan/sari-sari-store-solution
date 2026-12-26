@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\Role;
+use App\Models\Store;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -32,7 +33,9 @@ class StaffRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'alpha_dash:ascii', 'max:50', Rule::unique(User::class)->ignore($staff)],
             // Nobody can change their own role, so there is always an admin left.
-            'role' => [Rule::excludeIf((bool) $staff?->is($this->user())), 'required', Rule::enum(Role::class)],
+            'role' => [Rule::excludeIf((bool) $staff?->is($this->user())), 'required', Rule::enum(Role::class)->except(Role::Owner)],
+            // Only the owner chooses a store. An admin always adds to their own.
+            'store_id' => [Rule::excludeIf($staff !== null || ! $this->user()?->isOwner()), 'required', 'integer', Rule::exists(Store::class, 'id')],
             // On edit, a blank password keeps the current one.
             'password' => [Rule::excludeIf($staff !== null && $this->isNotFilled('password')), 'required', 'string', Password::default()],
         ];

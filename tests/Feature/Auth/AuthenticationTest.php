@@ -14,7 +14,7 @@ test('guests are redirected to the login page', function (string $route) {
     $response = $this->get(route($route));
 
     $response->assertRedirect(route('login'));
-})->with(['dashboard', 'products.index', 'history', 'staff.index', 'account']);
+})->with(['dashboard', 'products.index', 'history', 'staff.index', 'account', 'sales.index', 'sales.create', 'customers.index', 'stores.index']);
 
 test('users can authenticate using the login screen', function (string $username) {
     $user = User::factory()->create(['username' => 'nena']);

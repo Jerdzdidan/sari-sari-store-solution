@@ -40,7 +40,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $request->user()?->loadMissing('store:id,name'),
             ],
             'restockCount' => fn () => $request->user()
                 ? Product::query()->active()->needsRestock()->count()

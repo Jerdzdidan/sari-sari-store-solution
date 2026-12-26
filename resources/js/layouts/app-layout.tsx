@@ -2,16 +2,14 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     ChevronsUpDown,
     CircleUser,
-    History,
-    House,
+    Download,
     KeyRound,
     LogOut,
-    Package,
+    Menu,
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
     Search,
-    Users,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
@@ -19,6 +17,7 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import Awning from '@/components/awning';
 import CommandPalette from '@/components/command-palette';
 import Initials from '@/components/initials';
+import InstallButton from '@/components/install-button';
 import PasswordDialog from '@/components/password-dialog';
 import ProductDialog from '@/components/product-dialog';
 import {
@@ -27,10 +26,10 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useNavigation } from '@/hooks/use-navigation';
 import { cn } from '@/lib/utils';
-import { account, dashboard, history, logout } from '@/routes';
-import { index as products } from '@/routes/products';
-import { index as staff } from '@/routes/staff';
+import { account, logout } from '@/routes';
+import { create } from '@/routes/sales';
 
 type OpenDialog = 'search' | 'product' | 'password' | null;
 
@@ -41,17 +40,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const [isOpen, setIsOpen] = useState(props.sidebarOpen);
     const [dialog, setDialog] = useState<OpenDialog>(null);
 
-    const items = [
-        { title: 'Home', href: dashboard(), icon: House },
-        {
-            title: 'Paninda',
-            href: products(),
-            icon: Package,
-            count: props.restockCount,
-        },
-        { title: 'History', href: history(), icon: History },
-        ...(isAdmin ? [{ title: 'Staff', href: staff(), icon: Users }] : []),
-    ];
+    const { items, current } = useNavigation();
 
     useEffect(() => {
         // The server reads this, so the next page starts with the right width.
@@ -96,7 +85,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const label = cn('truncate', !isOpen && 'md:hidden');
     const row = cn(
         'group relative flex items-center rounded-md transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        'md:h-11 md:gap-3 md:px-3 md:text-base',
+        'md:h-11 md:gap-3 md:px-3 md:text-base md:[@media(max-height:44rem)]:h-10',
         !isOpen && 'md:w-11 md:justify-center md:px-0',
     );
     const ToggleIcon = isOpen ? PanelLeftClose : PanelLeftOpen;
@@ -107,6 +96,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <div
                 className={cn(
                     'fixed inset-x-0 bottom-0 z-20 border-t bg-card pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:flex md:flex-col md:border-t-0 md:border-r md:pb-0',
+                    // A phone on its side is shorter than the sidebar, even with the lower rows.
+                    'md:[@media(max-height:39rem)]:overflow-x-hidden md:[@media(max-height:39rem)]:overflow-y-auto',
                     isOpen ? 'md:w-68' : 'md:w-19',
                 )}
             >
@@ -114,18 +105,18 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
                 <div
                     className={cn(
-                        'hidden items-center gap-3 px-4 pt-5 pb-6 md:flex',
+                        'hidden items-center gap-3 px-4 pt-5 pb-6 md:flex [@media(max-height:44rem)]:py-3',
                         !isOpen && 'flex-col',
                     )}
                 >
                     <AppLogoIcon className="size-10 shrink-0" />
                     <span
                         className={cn(
-                            'min-w-0 flex-1 text-lg font-medium',
-                            label,
+                            'line-clamp-2 min-w-0 flex-1 text-base leading-5 font-medium',
+                            !isOpen && 'md:hidden',
                         )}
                     >
-                        {props.name}
+                        {user.store?.name ?? props.name}
                     </span>
                     <button
                         type="button"
@@ -172,15 +163,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 >
                     {[
                         ...items,
-                        {
-                            title: 'Account',
-                            href: account(),
-                            icon: CircleUser,
-                            count: undefined,
-                        },
-                    ].map(({ title, href, icon: Icon, ...item }) => {
-                        const isCurrent = url.startsWith(href.url);
-                        const count = 'count' in item ? item.count : 0;
+                        // Everything that does not fit in the tabs of a phone.
+                        { title: 'More', href: account(), icon: Menu },
+                    ].map(({ title, href, icon: Icon, count, isTab }) => {
+                        const isMore = title === 'More';
+                        const isCurrent = isMore
+                            ? !current?.isTab
+                            : href.url === current?.href.url;
 
                         return (
                             <Link
@@ -193,8 +182,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                     isOpen && 'md:justify-start',
                                     isCurrent &&
                                         'text-primary hover:text-primary md:bg-primary/8 md:hover:bg-primary/8',
-                                    // The menu at the bottom of the sidebar has it.
-                                    title === 'Account' && 'md:hidden',
+                                    isMore && 'md:hidden',
+                                    !isMore && !isTab && 'max-md:hidden',
                                 )}
                             >
                                 <Icon className="size-5 shrink-0" />
@@ -222,7 +211,25 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     })}
                 </nav>
 
-                <div className="mt-auto hidden border-t p-4 md:block">
+                <div className="md:mt-auto md:px-4 md:py-2">
+                    {/* The button to pay has this place while someone is selling. */}
+                    {!url.startsWith(create.url()) && (
+                        <InstallButton
+                            className={cn(
+                                row,
+                                // Floats above the tabs of a phone.
+                                'h-12 gap-2 border border-primary/20 bg-card px-4 font-medium text-primary hover:bg-muted max-md:absolute max-md:bottom-full max-md:left-4 max-md:mb-4 max-md:rounded-full max-md:shadow-lg',
+                                isOpen && 'md:w-full',
+                            )}
+                        >
+                            <Download className="size-5 shrink-0" />
+                            <span className={label}>Install app</span>
+                            <Hint isOpen={isOpen}>Install app</Hint>
+                        </InstallButton>
+                    )}
+                </div>
+
+                <div className="hidden border-t p-4 md:block">
                     <DropdownMenu>
                         <DropdownMenuTrigger
                             aria-label={`Account menu for ${user.name}`}
@@ -285,6 +292,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
             <CommandPalette
                 {...dialogState('search')}
+                hasProducts={user.role !== 'owner'}
                 actions={[
                     ...items.map(({ title, href, icon }) => ({
                         title,

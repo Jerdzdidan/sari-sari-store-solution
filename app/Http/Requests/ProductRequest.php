@@ -18,7 +18,7 @@ class ProductRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'sku' => ['nullable', 'string', 'max:50', Rule::unique(Product::class)->ignore($product)],
+            'sku' => ['nullable', 'string', 'max:50', Rule::unique(Product::class)->where('store_id', $this->user()?->store_id)->ignore($product)],
             'cost' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
             'price' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
             'reorder_level' => ['required', 'integer', 'min:0', 'max:100000'],

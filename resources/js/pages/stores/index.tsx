@@ -6,7 +6,7 @@ import Heading from '@/components/heading';
 import StoreDialog from '@/components/store-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { dueDate, lastActive, pausedSince } from '@/lib/last-active';
+import { dueDate, lastActive, pausedSince, typeName } from '@/lib/last-active';
 import { peso } from '@/lib/utils';
 import { show } from '@/routes/stores';
 import type { Store } from '@/types';
@@ -53,9 +53,8 @@ export default function Stores({ stores, today }: Props) {
                                             </Badge>
                                         ) : (
                                             <span className="text-sm text-muted-foreground">
-                                                {lastActive(
-                                                    store.last_active_at,
-                                                )}
+                                                {typeName(store)} ·{' '}
+                                                {lastActive(store)}
                                             </span>
                                         )}
                                     </span>
@@ -63,19 +62,23 @@ export default function Stores({ stores, today }: Props) {
                                 </span>
                                 <span className="grid gap-1">
                                     <span className="text-3xl leading-none font-medium tabular-nums">
-                                        {peso(store.sales_sum_total ?? 0)}
+                                        {peso(
+                                            Number(store.sales_sum_total) +
+                                                Number(store.orders_sum_total),
+                                        )}
                                     </span>
                                     <span className="text-sm text-muted-foreground">
+                                        {store.type === 'laundry' &&
+                                            `${store.orders_count.toLocaleString('en-PH')} ${store.orders_count === 1 ? 'order' : 'orders'} and `}
                                         {store.sales_count.toLocaleString(
                                             'en-PH',
                                         )}{' '}
                                         {store.sales_count === 1
                                             ? 'sale'
                                             : 'sales'}{' '}
-                                        in 30 days, {store.products_count}{' '}
-                                        {store.products_count === 1
-                                            ? 'product'
-                                            : 'products'}
+                                        in 30 days
+                                        {store.type !== 'laundry' &&
+                                            `, ${store.products_count} ${store.products_count === 1 ? 'product' : 'products'}`}
                                     </span>
                                 </span>
                                 {store.monthly_fee && !store.paused_at && (
@@ -103,7 +106,7 @@ export default function Stores({ stores, today }: Props) {
                 </ul>
             ) : (
                 <div className="rounded-2xl border bg-card">
-                    <EmptyState title="Add the first sari-sari store, with an account for its admin" />
+                    <EmptyState title="Add the first store, with an account for its admin" />
                 </div>
             )}
 

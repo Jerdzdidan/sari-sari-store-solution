@@ -1,5 +1,10 @@
-import { Head, usePage } from '@inertiajs/react';
-import { HandCoins, Pencil, ShoppingBasket } from 'lucide-react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import {
+    HandCoins,
+    Pencil,
+    ShoppingBasket,
+    WashingMachine,
+} from 'lucide-react';
 import { useState } from 'react';
 import ConfirmDialog from '@/components/confirm-dialog';
 import CustomerDialog from '@/components/customer-dialog';
@@ -10,13 +15,15 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn, peso } from '@/lib/utils';
 import { index } from '@/routes/customers';
+import { show as showOrder } from '@/routes/laundry';
 import { undo } from '@/routes/payments';
 import { cancel } from '@/routes/sales';
 import type { Customer, User } from '@/types';
 
 type Entry = {
     id: number;
-    type: 'sale' | 'payment';
+    /** An order is laundry that left the shop before everything was paid. */
+    type: 'sale' | 'payment' | 'order';
     amount: string;
     items: string | null;
     user: Pick<User, 'id' | 'name'>;
@@ -46,6 +53,7 @@ export default function ShowCustomer({ customer, entries }: Props) {
 
             <Heading
                 title={customer.name}
+                description={customer.mobile}
                 back={{ title: 'Utang', href: index() }}
             >
                 {isAdmin && (
@@ -84,7 +92,11 @@ export default function ShowCustomer({ customer, entries }: Props) {
                         {entries.map((entry) => {
                             const isPayment = entry.type === 'payment';
                             const isUndone = entry.undone_at !== null;
-                            const Icon = isPayment ? HandCoins : ShoppingBasket;
+                            const Icon = {
+                                payment: HandCoins,
+                                sale: ShoppingBasket,
+                                order: WashingMachine,
+                            }[entry.type];
 
                             return (
                                 <li
@@ -110,7 +122,16 @@ export default function ShowCustomer({ customer, entries }: Props) {
                                     </span>
                                     <div className="min-w-0 flex-1">
                                         <p className="font-medium">
-                                            {entry.items ?? 'Payment'}
+                                            {entry.type === 'order' ? (
+                                                <Link
+                                                    href={showOrder(entry.id)}
+                                                    className="underline-offset-4 hover:underline"
+                                                >
+                                                    {entry.items}
+                                                </Link>
+                                            ) : (
+                                                (entry.items ?? 'Payment')
+                                            )}
                                         </p>
                                         <p className="text-sm text-muted-foreground">
                                             {entry.user.name} ·{' '}
@@ -136,6 +157,7 @@ export default function ShowCustomer({ customer, entries }: Props) {
                                                     : 'Cancelled'}
                                             </Badge>
                                         ) : (
+                                            entry.type !== 'order' &&
                                             (isAdmin ||
                                                 user.id === entry.user.id) && (
                                                 <Button
@@ -169,7 +191,7 @@ export default function ShowCustomer({ customer, entries }: Props) {
                     </ul>
                     {entries.length === 0 &&
                         Number(customer.opening_balance) === 0 && (
-                            <EmptyState title="Their utang from Benta shows here" />
+                            <EmptyState title="Their utang and payments show here" />
                         )}
                 </section>
             </div>

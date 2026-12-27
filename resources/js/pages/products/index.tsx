@@ -1,7 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, Minus, Plus } from 'lucide-react';
-import type { ChangeEvent } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import EmptyState from '@/components/empty-state';
 import Heading from '@/components/heading';
 import ProductDialog from '@/components/product-dialog';
@@ -14,6 +13,7 @@ import StockDialog from '@/components/stock-dialog';
 import StockMeter from '@/components/stock-meter';
 import { SwitchLinks } from '@/components/switch';
 import { Button } from '@/components/ui/button';
+import { useSearch } from '@/hooks/use-search';
 import { cn, peso } from '@/lib/utils';
 import { index, show } from '@/routes/products';
 import type { MovementType, Paginated, Product } from '@/types';
@@ -45,19 +45,7 @@ const reload = {
 export default function ProductsIndex({ products, filters }: Props) {
     const isAdmin = usePage().props.auth.user.role === 'admin';
     const [dialog, setDialog] = useState<OpenDialog | null>(null);
-    const timer = useRef<number>(undefined);
     const close = () => setDialog(null);
-
-    // A search still waiting would cancel the page you just opened, so drop it.
-    useEffect(() => {
-        const cancel = () => window.clearTimeout(timer.current);
-        const stopListening = router.on('start', cancel);
-
-        return () => {
-            stopListening();
-            cancel();
-        };
-    }, []);
 
     function change(changes: Partial<Filters>) {
         const next = { ...filters, ...changes };
@@ -75,13 +63,7 @@ export default function ProductsIndex({ products, filters }: Props) {
         );
     }
 
-    function search({ target }: ChangeEvent<HTMLInputElement>) {
-        window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(
-            () => change({ search: target.value }),
-            250,
-        );
-    }
+    const search = useSearch((text) => change({ search: text }));
 
     return (
         <>

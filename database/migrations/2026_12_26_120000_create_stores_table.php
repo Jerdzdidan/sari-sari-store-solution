@@ -56,6 +56,13 @@ return new class extends Migration
      */
     public function down(): void
     {
+        // The keys first, because MySQL keeps an index that a key still needs.
+        foreach (['users', 'products', 'stock_movements'] as $name) {
+            Schema::table($name, function (Blueprint $table) {
+                $table->dropForeign(['store_id']);
+            });
+        }
+
         Schema::table('products', function (Blueprint $table) {
             $table->dropUnique(['store_id', 'sku']);
             $table->unique('sku');
@@ -68,7 +75,7 @@ return new class extends Migration
 
         foreach (['users', 'products', 'stock_movements'] as $name) {
             Schema::table($name, function (Blueprint $table) {
-                $table->dropConstrainedForeignId('store_id');
+                $table->dropColumn('store_id');
             });
         }
 

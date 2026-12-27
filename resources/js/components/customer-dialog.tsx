@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import Field from '@/components/field';
 import type { DialogState } from '@/components/form-dialog';
 import FormDialog from '@/components/form-dialog';
@@ -8,6 +9,8 @@ export default function CustomerDialog({
     customer,
     ...state
 }: DialogState & { customer?: Customer }) {
+    const isLaundry = usePage().props.auth.user.store?.type === 'laundry';
+
     return (
         <FormDialog
             {...state}
@@ -27,6 +30,18 @@ export default function CustomerDialog({
                         required
                         error={errors.name}
                     />
+                    {isLaundry && (
+                        <Field
+                            label="Mobile number"
+                            name="mobile"
+                            type="tel"
+                            defaultValue={customer?.mobile ?? ''}
+                            placeholder="0917 123 4567"
+                            maxLength={20}
+                            autoComplete="off"
+                            error={errors.mobile}
+                        />
+                    )}
                     <Field
                         label="Utang from your notebook"
                         name="opening_balance"

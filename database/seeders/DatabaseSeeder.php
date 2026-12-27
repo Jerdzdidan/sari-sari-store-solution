@@ -2,12 +2,18 @@
 
 namespace Database\Seeders;
 
+use App\Enums\LaundryStatus;
+use App\Enums\LaundryUnit;
 use App\Enums\MovementType;
+use App\Enums\PaidWith;
 use App\Enums\Role;
+use App\Enums\StoreType;
 use App\Models\Customer;
+use App\Models\LaundryPrice;
 use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\LaundryService;
 use App\Services\SaleService;
 use App\Services\StockService;
 use Carbon\CarbonImmutable;
@@ -23,9 +29,10 @@ class DatabaseSeeder extends Seeder
 
     /**
      * In production this only creates the owner, with a random password.
-     * Everywhere else it also adds a demo store with an admin, a staff account and two months of sales.
+     * Everywhere else it also adds a demo store with an admin, a staff account and two months of sales,
+     * and a demo laundry shop with two weeks of orders.
      */
-    public function run(StockService $stock, SaleService $sales): void
+    public function run(StockService $stock, SaleService $sales, LaundryService $laundry): void
     {
         $live = app()->isProduction();
         $password = $live ? Str::password(16) : 'password';
@@ -38,7 +45,11 @@ class DatabaseSeeder extends Seeder
         }
 
         // One transaction is many times faster than one for each sale.
-        DB::transaction(fn () => $this->demoStore($stock, $sales, $password));
+        DB::transaction(function () use ($stock, $sales, $laundry, $password): void {
+            mt_srand(26); // The same demo every time.
+            $this->demoStore($stock, $sales, $password);
+            $this->demoLaundry($laundry, $password);
+        });
     }
 
     private function demoStore(StockService $stock, SaleService $sales, string $password): void
@@ -54,8 +65,6 @@ class DatabaseSeeder extends Seeder
 
             return $customer;
         }, [['Mang Tonyo', 150], ['Ate Baby', 0], ['Kuya Rey', 85.50], ['Aling Marites', 0]]);
-
-        mt_srand(26); // The same demo shop every time.
 
         $products = [];
 
@@ -148,12 +157,88 @@ class DatabaseSeeder extends Seeder
         }
     }
 
-    /**
-     * @param  Closure(): mixed  $callback
-     */
-    private function at(CarbonImmutable $time, Closure $callback): void
+    private function demoLaundry(LaundryService $laundry, string $password): void
     {
-        CarbonImmutable::withTestNow($time, $callback);
+        $store = Store::create(['name' => 'Bula Laundry', 'type' => StoreType::Laundry]);
+        $admin = $this->user('Liza Reyes', 'laundry', $password, Role::Admin, $store);
+        $staff = $this->user('Carlo Dizon', 'laundry-staff', $password, Role::Staff, $store);
+
+        [$perKilo, $perLoad, $comforter, $fabcon, $rush] = array_map(function (array $row) use ($store): int {
+            $price = new LaundryPrice(array_combine(['name', 'unit', 'price', 'minimum'], $row));
+            $price->store_id = $store->id;
+            $price->save();
+
+            return $price->id;
+        }, [
+            ['Wash dry fold', LaundryUnit::Kilo, 60, 5],
+            ['Full load 8 kg', LaundryUnit::Load, 220, 0],
+            ['Comforter', LaundryUnit::Piece, 180, 0],
+            ['Extra fabcon', LaundryUnit::Piece, 15, 0],
+            ['Rush', LaundryUnit::Piece, 100, 0],
+        ]);
+
+        $customers = array_map(function (array $row) use ($store): Customer {
+            // Made-up numbers, so a demo never texts a stranger.
+            $customer = new Customer(['name' => $row[0], 'mobile' => $row[1], 'opening_balance' => 0]);
+            $customer->store_id = $store->id;
+            $customer->save();
+
+            return $customer;
+        }, [
+            ['Maria Santos', '09000000001'], ['Paolo Cruz', '09000000002'], ['Grace Lim', '09000000003'],
+            ['Dennis Ramos', '09000000004'], ['Joy Bautista', null], ['Kap Ernesto', '09000000006'],
+            ['Tina Flores', '09000000007'], ['Mark Villanueva', '09000000008'],
+        ]);
+        $notes = [null, null, null, 'Stain on the white polo', 'No bleach', 'Separate the uniforms'];
+
+        for ($hoursAgo = 24 * 14; $hoursAgo > 0; $hoursAgo -= mt_rand(2, 5)) {
+            $takenAt = now()->subHours($hoursAgo)->startOfHour();
+
+            // The shop is open from 8 to 8.
+            if ($takenAt->hour < 8 || $takenAt->hour >= 20) {
+                continue;
+            }
+
+            $quantities = match (mt_rand(1, 5)) {
+                1 => [$perLoad => (string) mt_rand(1, 3)],
+                2 => [$comforter => '1', $fabcon => '1'],
+                3 => [$perKilo => (string) (mt_rand(30, 95) / 10), $rush => '1'],
+                default => [$perKilo => (string) (mt_rand(35, 120) / 10)],
+            };
+            $dueAt = $takenAt->addDay()->setTime(17, 0);
+            $order = $this->at($takenAt, fn () => $laundry->take($staff, $customers[mt_rand(0, 7)], $quantities, [
+                'bags' => mt_rand(1, 3),
+                'note' => $notes[mt_rand(0, 5)],
+                'due_at' => $dueAt,
+            ]));
+
+            if ($paysNow = mt_rand(1, 3) === 1) {
+                $this->at($takenAt, fn () => $laundry->pay($order, $staff, $order->total, mt_rand(1, 2) === 1 ? PaidWith::Gcash : PaidWith::Cash));
+            }
+
+            // Now and then one gets stuck, so the demo has something that is late.
+            if ($hoursAgo > 6) {
+                $status = $hoursAgo > 20 && mt_rand(1, 6) > 1 ? LaundryStatus::Ready : LaundryStatus::Washing;
+                $this->at($takenAt->addHours(4), fn () => $laundry->move($order, $status));
+            }
+
+            // Most people come the next day. A few forget, and one in ten still owes something.
+            if ($hoursAgo > 30 && mt_rand(1, 8) > 1) {
+                $pays = $paysNow || mt_rand(1, 10) === 1 ? '0' : $order->total;
+                $this->at($takenAt->addDay(), fn () => $laundry->claim($order, $admin, $pays));
+            }
+        }
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
+    private function at(CarbonImmutable $time, Closure $callback): mixed
+    {
+        return CarbonImmutable::withTestNow($time, $callback);
     }
 
     private function user(string $name, string $username, string $password, Role $role, ?Store $store = null): User

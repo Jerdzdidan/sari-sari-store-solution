@@ -8,10 +8,14 @@ import {
     ReceiptText,
     ShoppingBasket,
     Store,
+    Tags,
     Users,
+    WashingMachine,
 } from 'lucide-react';
 import { dashboard, history } from '@/routes';
 import { index as customers } from '@/routes/customers';
+import { index as laundry } from '@/routes/laundry';
+import { index as prices } from '@/routes/laundry/prices';
 import { index as products } from '@/routes/products';
 import { create, index as sales } from '@/routes/sales';
 import { index as staff } from '@/routes/staff';
@@ -29,17 +33,25 @@ export type NavigationItem = {
 /** The pages that the person who is logged in can open. */
 export function useNavigation() {
     const { props, url } = usePage();
-    const { role } = props.auth.user;
+    const { role, store } = props.auth.user;
+    const isLaundry = store?.type === 'laundry';
     const items: NavigationItem[] =
         role === 'owner'
             ? [{ title: 'Stores', href: stores(), icon: Store, isTab: true }]
             : [
-                  {
-                      title: 'Home',
-                      href: dashboard(),
-                      icon: House,
-                      isTab: true,
-                  },
+                  isLaundry
+                      ? {
+                            title: 'Labada',
+                            href: laundry(),
+                            icon: WashingMachine,
+                            isTab: true,
+                        }
+                      : {
+                            title: 'Home',
+                            href: dashboard(),
+                            icon: House,
+                            isTab: true,
+                        },
                   {
                       title: 'Benta',
                       href: create(),
@@ -61,6 +73,9 @@ export function useNavigation() {
                   },
                   { title: 'Sales', href: sales(), icon: ReceiptText },
                   { title: 'History', href: history(), icon: History },
+                  ...(role === 'admin' && isLaundry
+                      ? [{ title: 'Prices', href: prices(), icon: Tags }]
+                      : []),
                   ...(role === 'admin'
                       ? [{ title: 'Staff', href: staff(), icon: Users }]
                       : []),

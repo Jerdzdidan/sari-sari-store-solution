@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LaundryController;
+use App\Http\Controllers\LaundryPriceController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
@@ -84,5 +86,21 @@ Route::middleware(['auth', CloseWhilePaused::class])->group(function () {
         Route::resource('customers', CustomerController::class)->only(['index', 'store', 'show']);
         Route::resource('customers.payments', PaymentController::class)->only('store');
         Route::patch('payments/{payment}/undo', [PaymentController::class, 'undo'])->name('payments.undo');
+
+        Route::middleware('can:run-laundry')->group(function () {
+            // Above "laundry/{order}", so "prices" is not read as an order.
+            Route::resource('laundry/prices', LaundryPriceController::class)
+                ->only(['index', 'store', 'update', 'destroy'])
+                ->names('laundry.prices')
+                ->middleware('can:admin');
+            Route::get('laundry/claimed', [LaundryController::class, 'claimed'])->name('laundry.claimed');
+            Route::resource('laundry', LaundryController::class)
+                ->parameters(['laundry' => 'order'])
+                ->only(['index', 'create', 'store', 'show', 'update']);
+            Route::post('laundry/{order}/payments', [LaundryController::class, 'pay'])->name('laundry.pay');
+            Route::post('laundry/{order}/claim', [LaundryController::class, 'claim'])->name('laundry.claim');
+            Route::patch('laundry/{order}/unclaim', [LaundryController::class, 'unclaim'])->name('laundry.unclaim');
+            Route::patch('laundry/{order}/cancel', [LaundryController::class, 'cancel'])->name('laundry.cancel');
+        });
     });
 });

@@ -14,16 +14,18 @@ import { cn } from '@/lib/utils';
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** Picks a day up to `max`, which is today when left out. Days are text like "2026-12-26". */
+/** Picks a day from `min` up to `max`, which is today when left out. Days are text like "2026-12-26". */
 export default function DatePicker({
     value,
     today,
+    min = '',
     max = today,
     label = 'Show another day, now',
     onChange,
 }: {
     value: string;
     today: string;
+    min?: string;
     max?: string;
     /** Read out before the day. */
     label?: string;
@@ -39,7 +41,7 @@ export default function DatePicker({
     const days = Array.from({ length: daysInMonth(first) }, (_, index) =>
         addDays(first, index),
     );
-    const upToMax = (day: string) => (day > max ? max : day);
+    const inRange = (day: string) => (day > max ? max : day < min ? min : day);
 
     function focusDay(day: string) {
         calendar.current
@@ -61,8 +63,8 @@ export default function DatePicker({
         if (next) {
             event.preventDefault();
             // The new month has to be on the page before its day can get the focus.
-            flushSync(() => setCursor(upToMax(next)));
-            focusDay(upToMax(next));
+            flushSync(() => setCursor(inRange(next)));
+            focusDay(inRange(next));
         }
     }
 
@@ -116,7 +118,7 @@ export default function DatePicker({
                         );
                         currentTarget.style.top = `${Math.max(12, top) + window.scrollY}px`;
                         currentTarget.style.left = `${Math.max(12, left)}px`;
-                        setCursor(upToMax(value));
+                        setCursor(inRange(value));
                     }
                 }}
                 onToggle={({ newState }) => {
@@ -132,7 +134,10 @@ export default function DatePicker({
                         variant="ghost"
                         size="icon"
                         aria-label="The month before"
-                        onClick={() => setCursor(addMonths(cursor, -1))}
+                        disabled={month <= min.slice(0, 7)}
+                        onClick={() =>
+                            setCursor(inRange(addMonths(cursor, -1)))
+                        }
                     >
                         <ChevronLeft />
                     </Button>
@@ -145,7 +150,7 @@ export default function DatePicker({
                         size="icon"
                         aria-label="The next month"
                         disabled={month >= max.slice(0, 7)}
-                        onClick={() => setCursor(upToMax(addMonths(cursor, 1)))}
+                        onClick={() => setCursor(inRange(addMonths(cursor, 1)))}
                     >
                         <ChevronRight />
                     </Button>
@@ -169,7 +174,7 @@ export default function DatePicker({
                             aria-label={formatDay(day, { dateStyle: 'full' })}
                             aria-pressed={day === value}
                             aria-current={day === today ? 'date' : undefined}
-                            disabled={day > max}
+                            disabled={day > max || day < min}
                             tabIndex={day === cursor ? 0 : -1}
                             onClick={() => pick(day)}
                             style={

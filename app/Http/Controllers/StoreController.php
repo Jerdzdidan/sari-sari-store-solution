@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\LaundryStatus;
 use App\Enums\Role;
 use App\Http\Requests\StoreRequest;
 use App\Models\Store;
@@ -32,7 +33,7 @@ class StoreController extends Controller
     public function store(StoreRequest $request): RedirectResponse
     {
         $store = DB::transaction(function () use ($request): Store {
-            $store = Store::create($request->safe()->only('name', 'monthly_fee', 'due_on'));
+            $store = Store::create($request->safe()->only('name', 'type', 'monthly_fee', 'due_on'));
 
             $admin = new User([
                 'name' => $request->validated('admin_name'),
@@ -96,15 +97,16 @@ class StoreController extends Controller
      */
     private function withActivity(): Builder
     {
+        $since = today()->subDays(29);
+        $lately = [
+            'sales' => fn (Builder $query) => $query->whereNull('cancelled_at')->where('created_at', '>=', $since),
+            'orders' => fn (Builder $query) => $query->whereNot('status', LaundryStatus::Cancelled)->where('created_at', '>=', $since),
+        ];
+
         return Store::query()
-            ->withCount([
-                'users',
-                'products' => fn (Builder $query) => $query->where('is_active', true),
-                'sales' => $lately = fn (Builder $query) => $query
-                    ->whereNull('cancelled_at')
-                    ->where('created_at', '>=', today()->subDays(29)),
-            ])
-            ->withSum(['sales' => $lately], 'total')
-            ->withMax('movements as last_active_at', 'created_at');
+            ->withCount(['users', 'products' => fn (Builder $query) => $query->where('is_active', true), ...$lately])
+            ->withSum($lately, 'total')
+            ->withMax('movements as last_active_at', 'created_at')
+            ->withMax('orders as last_order_at', 'updated_at');
     }
 }

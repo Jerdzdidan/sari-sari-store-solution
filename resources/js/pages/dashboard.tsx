@@ -5,6 +5,8 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import EmptyState from '@/components/empty-state';
+import type { Fee } from '@/components/fee-notice';
+import FeeNotice from '@/components/fee-notice';
 import Figure from '@/components/figure';
 import type { FlowDay } from '@/components/flow-chart';
 import FlowChart, { Swatch } from '@/components/flow-chart';
@@ -16,7 +18,6 @@ import StockDialog from '@/components/stock-dialog';
 import StockMeter from '@/components/stock-meter';
 import { SwitchLinks } from '@/components/switch';
 import { Button } from '@/components/ui/button';
-import { longDay } from '@/lib/last-active';
 import { cn, peso } from '@/lib/utils';
 import { dashboard, history } from '@/routes';
 import { index as customers } from '@/routes/customers';
@@ -25,8 +26,7 @@ import { index as sales } from '@/routes/sales';
 import type { Movement, Product } from '@/types';
 
 type Props = {
-    /** Only sent to the admin, when the monthly fee is due soon or late. */
-    fee: { amount: string; due_on: string; is_late: boolean } | null;
+    fee: Fee;
     days: 7 | 30;
     soldToday: number;
     salesToday: number;
@@ -97,27 +97,7 @@ export default function Dashboard({
 
             <Heading title="Today" description={today.format(new Date())} />
 
-            {fee && (
-                <section
-                    className={cn(
-                        'mb-6 grid gap-1 rounded-2xl p-5 md:p-6',
-                        fee.is_late
-                            ? 'bg-out text-out-foreground'
-                            : 'border bg-card',
-                    )}
-                >
-                    <h2 className="text-lg font-medium">
-                        Your monthly fee {fee.is_late ? 'was' : 'is'} due{' '}
-                        {longDay(fee.due_on)}
-                    </h2>
-                    <p>
-                        It is {peso(fee.amount)} a month.{' '}
-                        {fee.is_late
-                            ? 'Please pay the person who set up this app, or your store may be paused. Your records are kept either way.'
-                            : 'You pay it to the person who set up this app.'}
-                    </p>
-                </section>
-            )}
+            <FeeNotice fee={fee} />
 
             <div className="mb-6 grid grid-cols-2 gap-4 md:gap-6 @4xl:grid-cols-3">
                 <Figure

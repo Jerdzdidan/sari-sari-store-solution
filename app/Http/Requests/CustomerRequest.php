@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Customer;
+use App\Rules\MobileNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -27,6 +28,7 @@ class CustomerRequest extends FormRequest
                     ->where('store_id', $this->user()?->store_id)
                     ->ignore($this->route('customer')),
             ],
+            'mobile' => ['nullable', new MobileNumber],
             'opening_balance' => ['decimal:0,2', 'min:0', 'max:99999999.99'],
         ];
     }

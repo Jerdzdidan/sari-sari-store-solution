@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PaidWith;
 use App\Http\Requests\PaymentRequest;
 use App\Models\Customer;
 use App\Models\Payment;
@@ -14,10 +15,13 @@ class PaymentController extends Controller
 {
     public function store(PaymentRequest $request, Customer $customer, SaleService $sales): RedirectResponse
     {
+        $paidWith = $request->enum('paid_with', PaidWith::class) ?? PaidWith::Cash;
+
         $payment = $this->once($request, Payment::class, 'amount',
-            fn (): Payment => $sales->pay($customer, $request->user(), $request->string('amount')->toString()),
+            fn (): Payment => $sales->pay($customer, $request->user(), $request->string('amount')->toString(), $paidWith),
             fn (Payment $payment): bool => $payment->customer_id === $customer->id
-                && (float) $payment->amount === $request->float('amount'),
+                && (float) $payment->amount === $request->float('amount')
+                && $payment->paid_with === $paidWith,
         );
 
         Inertia::flash('toast', [

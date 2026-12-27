@@ -6,6 +6,7 @@ import DatePicker from '@/components/date-picker';
 import EmptyState from '@/components/empty-state';
 import Figure from '@/components/figure';
 import Heading from '@/components/heading';
+import LaundryPayments from '@/components/laundry-payments';
 import ScrollList from '@/components/scroll-list';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,7 +14,7 @@ import { addDays } from '@/lib/days';
 import { cn, peso } from '@/lib/utils';
 import { show as customer } from '@/routes/customers';
 import { cancel, create, index } from '@/routes/sales';
-import type { Paginated, Sale } from '@/types';
+import type { LaundryPayment, Paginated, Sale } from '@/types';
 
 type Props = {
     /** A day like 2026-12-26. */
@@ -30,6 +31,16 @@ type Props = {
         /** Only sent to an admin. */
         profit: number | null;
     };
+    /** Only sent to a laundry shop. */
+    laundry: {
+        /** Orders they took in on this day. */
+        count: number;
+        total: number;
+        gcash: number;
+        /** What was not paid when it left the shop on this day. */
+        utang: number;
+        payments: LaundryPayment[];
+    } | null;
     sales: Paginated<Sale>;
 };
 
@@ -41,9 +52,11 @@ const time = new Intl.DateTimeFormat('en-PH', {
 
 const onDay = (date: string) => index({ query: { date } });
 
-export default function Sales({ date, today, totals, sales }: Props) {
+export default function Sales({ date, today, totals, laundry, sales }: Props) {
     const { user } = usePage().props.auth;
     const [cancelling, setCancelling] = useState<Sale | null>(null);
+    // Profit is only about goods, so it says too little about a laundry shop.
+    const profit = laundry ? null : totals.profit;
 
     return (
         <>
@@ -90,23 +103,35 @@ export default function Sales({ date, today, totals, sales }: Props) {
             <div
                 className={cn(
                     'mb-6 grid grid-cols-2 gap-4 md:gap-6',
-                    totals.profit !== null
-                        ? '@4xl:grid-cols-4'
-                        : '@4xl:grid-cols-3',
+                    laundry
+                        ? '@4xl:grid-cols-5'
+                        : profit !== null
+                          ? '@4xl:grid-cols-4'
+                          : '@4xl:grid-cols-3',
                 )}
             >
+                {laundry && (
+                    <Figure
+                        label="Labada"
+                        value={peso(laundry.total)}
+                        note={`${laundry.count} ${laundry.count === 1 ? 'order' : 'orders'} taken in`}
+                        className="col-span-2 @4xl:col-span-1"
+                    />
+                )}
                 <Figure
                     label="Benta"
                     value={peso(totals.sales)}
                     note={`${totals.count} ${totals.count === 1 ? 'sale' : 'sales'}`}
                     className={cn(
-                        totals.profit === null && 'col-span-2 @4xl:col-span-1',
+                        !laundry &&
+                            profit === null &&
+                            'col-span-2 @4xl:col-span-1',
                     )}
                 />
-                {totals.profit !== null && (
+                {profit !== null && (
                     <Figure
                         label="Profit"
-                        value={peso(totals.profit)}
+                        value={peso(profit)}
                         note="Benta less what the goods cost you"
                     />
                 )}
@@ -119,14 +144,39 @@ export default function Sales({ date, today, totals, sales }: Props) {
                             : `With ${peso(totals.paid)} paid on utang`
                     }
                 />
+                {laundry && (
+                    <Figure
+                        label="GCash"
+                        value={peso(laundry.gcash)}
+                        note="Check that it arrived in your GCash"
+                    />
+                )}
                 <Figure
                     label="New utang"
-                    value={peso(totals.utang)}
-                    note="Sold, but not paid yet"
+                    value={peso(totals.utang + (laundry?.utang ?? 0))}
+                    note={
+                        laundry
+                            ? 'Handed over, but not paid yet'
+                            : 'Sold, but not paid yet'
+                    }
                 />
             </div>
 
+            {laundry && laundry.payments.length > 0 && (
+                <section className="mb-6 overflow-hidden rounded-2xl border bg-card">
+                    <h2 className="border-b px-5 py-5 text-xl font-medium md:px-6">
+                        Payments
+                    </h2>
+                    <LaundryPayments payments={laundry.payments} />
+                </section>
+            )}
+
             <div className="overflow-hidden rounded-2xl border bg-card">
+                {laundry && (
+                    <h2 className="border-b px-5 py-5 text-xl font-medium md:px-6">
+                        Benta
+                    </h2>
+                )}
                 <ScrollList
                     data="sales"
                     empty={

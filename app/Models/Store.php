@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StoreType;
 use Carbon\CarbonImmutable;
 use Database\Factories\StoreFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,11 +13,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * One sari-sari store that uses the app. The owner of the system reads these relations,
+ * One store or shop that uses the app. The owner of the system reads these relations,
  * so they skip the filter that keeps everyone else inside their own store.
  *
  * @property int $id
  * @property string $name
+ * @property StoreType $type
  * @property string|null $monthly_fee Without one the store is free.
  * @property CarbonImmutable|null $due_on The day the next monthly fee has to be paid.
  * @property-read bool $is_late
@@ -24,11 +26,13 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'monthly_fee', 'due_on'])]
+#[Fillable(['name', 'type', 'monthly_fee', 'due_on'])]
 class Store extends Model
 {
     /** @use HasFactory<StoreFactory> */
     use HasFactory;
+
+    protected $attributes = ['type' => StoreType::SariSari->value];
 
     /**
      * @return HasMany<User, $this>
@@ -63,6 +67,14 @@ class Store extends Model
     }
 
     /**
+     * @return HasMany<LaundryOrder, $this>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(LaundryOrder::class)->withoutGlobalScope('store');
+    }
+
+    /**
      * What it paid the owner for the app.
      *
      * @return HasMany<StorePayment, $this>
@@ -92,9 +104,11 @@ class Store extends Model
     protected function casts(): array
     {
         return [
+            'type' => StoreType::class,
             'monthly_fee' => 'decimal:2',
             'due_on' => 'date:Y-m-d',
             'last_active_at' => 'datetime',
+            'last_order_at' => 'datetime',
             'paused_at' => 'datetime',
         ];
     }

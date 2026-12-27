@@ -1,9 +1,9 @@
 import { router } from '@inertiajs/react';
-import { Minus, Plus } from 'lucide-react';
 import type { SubmitEvent } from 'react';
 import { useState } from 'react';
 import Field from '@/components/field';
 import InputError from '@/components/input-error';
+import Stepper from '@/components/stepper';
 import { SwitchRadios } from '@/components/switch';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -93,28 +93,12 @@ export default function Cart({
                                 {quantity} × {peso(product.price)}
                             </p>
                         </div>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            aria-label={`One less ${product.name}`}
-                            onClick={() => onChange(product, quantity - 1)}
-                        >
-                            <Minus />
-                        </Button>
-                        <span className="w-6 text-center text-lg font-medium tabular-nums">
-                            {quantity}
-                        </span>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            aria-label={`One more ${product.name}`}
-                            disabled={quantity >= product.stock}
-                            onClick={() => onChange(product, quantity + 1)}
-                        >
-                            <Plus />
-                        </Button>
+                        <Stepper
+                            label={product.name}
+                            value={quantity}
+                            max={product.stock}
+                            onChange={(next) => onChange(product, next)}
+                        />
                     </li>
                 ))}
             </ul>

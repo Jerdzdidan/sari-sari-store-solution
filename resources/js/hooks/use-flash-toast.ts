@@ -23,7 +23,9 @@ export function useFlashToast(): void {
                     onClick: () =>
                         router.visit(action.url, {
                             method: action.method,
+                            // An undo keeps the page, with the cart or the text already on it.
                             preserveScroll: action.method !== 'get',
+                            preserveState: action.method !== 'get',
                             onError: (errors) => {
                                 toast.error(Object.values(errors)[0]);
                             },

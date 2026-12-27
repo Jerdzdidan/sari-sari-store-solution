@@ -9,6 +9,9 @@ const date = new Intl.DateTimeFormat('en-PH', {
 
 export const longDate = (at: string) => date.format(new Date(at));
 
+export const typeName = ({ type }: Pick<Store, 'type'>) =>
+    type === 'laundry' ? 'Laundry shop' : 'Sari-sari store';
+
 export const pausedSince = (at: string) => `Paused since ${longDate(at)}`;
 
 export const longDay = (day: string) => formatDay(day, { dateStyle: 'long' });
@@ -17,8 +20,11 @@ export const longDay = (day: string) => formatDay(day, { dateStyle: 'long' });
 export const dueDate = ({ due_on, is_late }: Store) =>
     `${is_late ? 'Late, due' : 'Due'} ${due_on ? longDay(due_on) : ''}`;
 
-/** Tells the owner if a store still uses the app. Every sale and stock change counts. */
-export function lastActive(at: string | null) {
+/** Tells the owner if a store still uses the app. Every sale, stock change and laundry order counts. */
+export function lastActive({ last_active_at, last_order_at }: Store) {
+    // Both are written the same way, so the later one is also last in the alphabet.
+    const at = [last_active_at ?? '', last_order_at ?? ''].sort()[1];
+
     if (!at) {
         return 'Not used yet';
     }

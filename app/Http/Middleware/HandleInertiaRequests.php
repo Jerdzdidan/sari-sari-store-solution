@@ -39,7 +39,7 @@ class HandleInertiaRequests extends Middleware
         // The whole store, because CloseWhilePaused reads this same one.
         $user = $request->user()?->loadMissing('store');
         // Its people do not see the fee or the due date.
-        $user?->store?->setVisible(['id', 'name']);
+        $user?->store?->setVisible(['id', 'name', 'type']);
 
         return [
             ...parent::share($request),

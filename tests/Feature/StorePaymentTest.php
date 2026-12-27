@@ -146,7 +146,7 @@ test('the people of a store can not undo a payment or see the fee', function (st
 
     $this->patch(route('stores.payments.undo', [$store, $payment]))->assertForbidden();
     $this->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('auth.user.store', ['id' => $store->id, 'name' => $store->name]));
+        ->where('auth.user.store', ['id' => $store->id, 'name' => $store->name, 'type' => 'sari-sari']));
 
     expect($payment->fresh()->undone_at)->toBeNull();
 })->with(['admin', 'staff']);

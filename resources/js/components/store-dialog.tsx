@@ -4,10 +4,24 @@ import Field from '@/components/field';
 import type { DialogState } from '@/components/form-dialog';
 import FormDialog from '@/components/form-dialog';
 import InputError from '@/components/input-error';
+import RadioCards from '@/components/radio-cards';
 import { addMonths } from '@/lib/days';
 import { passwordHint } from '@/lib/utils';
 import { store as add, update } from '@/routes/stores';
 import type { Store } from '@/types';
+
+const types = [
+    {
+        value: 'sari-sari',
+        title: 'Sari-sari store',
+        description: 'Benta, stock and utang',
+    },
+    {
+        value: 'laundry',
+        title: 'Laundry shop',
+        description: 'Orders with claim numbers, on top of benta and utang',
+    },
+];
 
 /** Render this only while it is open, so it starts from the saved fee every time. */
 export default function StoreDialog({
@@ -35,6 +49,17 @@ export default function StoreDialog({
         >
             {(errors) => (
                 <>
+                    <RadioCards
+                        legend="What kind of store"
+                        name="type"
+                        defaultValue={store?.type ?? 'sari-sari'}
+                        options={types}
+                        hint={
+                            store &&
+                            'This only changes which pages they see. Nothing is deleted'
+                        }
+                        error={errors.type}
+                    />
                     <Field
                         label="Store name"
                         name="name"

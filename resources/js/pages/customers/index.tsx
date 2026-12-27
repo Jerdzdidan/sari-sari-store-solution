@@ -66,16 +66,19 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                                         </span>
                                         <span
                                             className={cn(
-                                                'text-lg font-medium tabular-nums',
+                                                'text-right text-lg font-medium tabular-nums',
                                                 balance <= 0 &&
                                                     'text-base font-normal text-muted-foreground',
                                             )}
                                         >
-                                            {balance > 0
-                                                ? peso(balance)
-                                                : balance < 0
-                                                  ? `Paid ${peso(-balance)} too much`
-                                                  : 'Paid'}
+                                            {balance === 0
+                                                ? 'No utang'
+                                                : peso(Math.abs(balance))}
+                                            {balance < 0 && (
+                                                <span className="block text-sm">
+                                                    paid too much
+                                                </span>
+                                            )}
                                         </span>
                                         <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
                                     </Link>

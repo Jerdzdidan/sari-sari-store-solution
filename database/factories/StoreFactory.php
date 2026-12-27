@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\StoreType;
 use App\Models\Store;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -20,5 +21,10 @@ class StoreFactory extends Factory
         return [
             'name' => 'Tindahan ni '.fake()->firstName(),
         ];
+    }
+
+    public function laundry(): static
+    {
+        return $this->state(['type' => StoreType::Laundry]);
     }
 }

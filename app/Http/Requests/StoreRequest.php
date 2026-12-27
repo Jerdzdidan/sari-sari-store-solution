@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\StoreType;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -9,7 +10,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
-/** A sari-sari store, and for a new one the account of its first admin. */
+/** A store or shop, and for a new one the account of its first admin. */
 class StoreRequest extends FormRequest
 {
     /**
@@ -34,6 +35,7 @@ class StoreRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
+            'type' => ['sometimes', 'required', Rule::enum(StoreType::class)],
             'monthly_fee' => ['nullable', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'due_on' => ['nullable', 'required_with:monthly_fee', 'date_format:Y-m-d'],
             'admin_name' => [$isNew, 'required', 'string', 'max:255'],

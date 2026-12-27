@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\StoreType;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-staff', fn (User $user): bool => $user->isOwner() || $user->isAdmin());
         // The pages of a store, which mean nothing to someone without one.
         Gate::define('work-in-store', fn (User $user): bool => $user->store_id !== null);
+        Gate::define('run-laundry', fn (User $user): bool => $user->store?->type === StoreType::Laundry);
 
         // An account of another store is not found, as if it did not exist.
         Route::bind('staff', fn (string $id): User => User::query()

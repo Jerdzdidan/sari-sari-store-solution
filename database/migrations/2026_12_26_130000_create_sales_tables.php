@@ -68,8 +68,10 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('stock_movements', function (Blueprint $table) {
+            // The key first, because MySQL keeps an index that a key still needs.
+            $table->dropForeign(['sale_id']);
             $table->dropIndex(['sale_id']);
-            $table->dropConstrainedForeignId('sale_id');
+            $table->dropColumn('sale_id');
         });
 
         Schema::dropIfExists('payments');

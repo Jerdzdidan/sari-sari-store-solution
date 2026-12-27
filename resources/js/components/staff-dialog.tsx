@@ -2,7 +2,7 @@ import { usePage } from '@inertiajs/react';
 import Field from '@/components/field';
 import type { DialogState } from '@/components/form-dialog';
 import FormDialog from '@/components/form-dialog';
-import InputError from '@/components/input-error';
+import RadioCards from '@/components/radio-cards';
 import { passwordHint } from '@/lib/utils';
 import { store, update } from '@/routes/staff';
 import type { User } from '@/types';
@@ -11,13 +11,13 @@ const roles = [
     {
         value: 'staff',
         title: 'Staff',
-        description: 'Sells, and records utang and stock changes',
+        description: 'Serves customers, and records utang and stock changes',
     },
     {
         value: 'admin',
         title: 'Admin',
         description:
-            'Also sees costs and profit, edits products and manages accounts',
+            'Also sees costs and profit, edits products and prices, and manages accounts',
     },
 ];
 
@@ -75,36 +75,13 @@ export default function StaffDialog({
                         error={errors.password}
                     />
                     {!isSelf && (
-                        <fieldset className="grid gap-3 sm:grid-cols-2">
-                            <legend className="mb-2 text-sm leading-none font-medium">
-                                Role
-                            </legend>
-                            {roles.map(({ value, title, description }) => (
-                                <label
-                                    key={value}
-                                    className="flex cursor-pointer gap-3 rounded-lg border p-4 transition-colors hover:bg-muted has-checked:border-primary has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
-                                >
-                                    <input
-                                        type="radio"
-                                        name="role"
-                                        value={value}
-                                        defaultChecked={
-                                            value === (staff?.role ?? 'staff')
-                                        }
-                                        className="size-5 shrink-0 accent-primary outline-none"
-                                    />
-                                    <span className="grid content-start gap-1 text-sm">
-                                        <span className="font-medium">
-                                            {title}
-                                        </span>
-                                        <span className="text-muted-foreground">
-                                            {description}
-                                        </span>
-                                    </span>
-                                </label>
-                            ))}
-                            <InputError message={errors.role} />
-                        </fieldset>
+                        <RadioCards
+                            legend="Role"
+                            name="role"
+                            defaultValue={staff?.role ?? 'staff'}
+                            options={roles}
+                            error={errors.role}
+                        />
                     )}
                 </>
             )}

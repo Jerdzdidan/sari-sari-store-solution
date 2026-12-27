@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\LaundryStatus;
+use App\Enums\PaidWith;
 use App\Http\Requests\SaleRequest;
 use App\Models\Customer;
+use App\Models\LaundryOrder;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Sale;
@@ -12,9 +15,11 @@ use App\Models\User;
 use App\Services\SaleService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -32,6 +37,7 @@ class SaleController extends Controller
             'date' => $day->toDateString(),
             'today' => today()->toDateString(),
             'totals' => $this->totals($day, $request->user()),
+            'laundry' => Gate::allows('run-laundry') ? $this->laundry($day) : null,
             'sales' => Inertia::scroll(fn () => Sale::query()
                 ->with(['items.product:id,name', 'customer:id,name', 'user:id,name'])
                 ->whereBetween('created_at', [$day->startOfDay(), $day->endOfDay()])
@@ -101,19 +107,22 @@ class SaleController extends Controller
         $kept = Sale::query()->kept()->whereBetween('created_at', $range);
         $sales = (float) (clone $kept)->sum('total');
         $utang = (float) (clone $kept)->whereNotNull('customer_id')->sum('total');
-        $paid = (float) Payment::query()->kept()->whereBetween('created_at', $range)->sum('amount');
+        $payments = Payment::query()->where('paid_with', PaidWith::Cash);
         $cashSales = Sale::query()->whereNull('customer_id');
         $givenBack = $this->givenBack($cashSales, 'cancelled_at', $range)->sum('total')
-            + $this->givenBack(Payment::query(), 'undone_at', $range)->sum('amount');
+            + $this->givenBack($payments, 'undone_at', $range)->sum('amount');
 
         return [
             'count' => (clone $kept)->count(),
             'sales' => $sales,
             'utang' => $utang,
-            'paid' => $paid,
+            'paid' => (float) (clone $payments)->kept()
+                ->whereNull('laundry_order_id')
+                ->whereBetween('created_at', $range)
+                ->sum('amount'),
             // What should be in the cash box from that day. A later cancel gives cash back on its own day.
             'cash' => (float) ($this->received($cashSales, 'cancelled_at', $range)->sum('total')
-                + $this->received(Payment::query(), 'undone_at', $range)->sum('amount')
+                + $this->received($payments, 'undone_at', $range)->sum('amount')
                 - $givenBack),
             'givenBack' => (float) $givenBack,
             // Based on cost, which staff may not see.
@@ -124,7 +133,36 @@ class SaleController extends Controller
     }
 
     /**
-     * The cash that came in on a day and was still there when it ended.
+     * What a laundry shop took in on a day, and who paid.
+     *
+     * @return array{count: int, total: float, gcash: float, utang: float, payments: Collection<int, Payment>}
+     */
+    private function laundry(CarbonImmutable $day): array
+    {
+        $range = [$day->startOfDay(), $day->endOfDay()];
+        $taken = LaundryOrder::query()->kept()->whereBetween('created_at', $range);
+        $claimed = LaundryOrder::query()->where('status', LaundryStatus::Claimed)->whereBetween('claimed_at', $range);
+        $gcash = Payment::query()->where('paid_with', PaidWith::Gcash);
+
+        return [
+            'count' => (clone $taken)->count(),
+            'total' => (float) (clone $taken)->sum('total'),
+            'gcash' => (float) ($this->received($gcash, 'undone_at', $range)->sum('amount')
+                - $this->givenBack($gcash, 'undone_at', $range)->sum('amount')),
+            // Handed over on this day before everything was paid.
+            'utang' => (float) ((clone $claimed)->sum('total')
+                - Payment::query()->kept()->whereIn('laundry_order_id', (clone $claimed)->select('id'))->sum('amount')),
+            // Also those on utang, so every GCash amount leads to a name.
+            'payments' => Payment::query()
+                ->whereBetween('created_at', $range)
+                ->with(['order:id,number', 'customer:id,name', 'user:id,name'])
+                ->latest('id')
+                ->get(),
+        ];
+    }
+
+    /**
+     * The money that came in on a day and was still there when it ended.
      *
      * @template T of Sale|Payment
      *
@@ -140,7 +178,7 @@ class SaleController extends Controller
     }
 
     /**
-     * The cash of earlier days that was given back on this day.
+     * The money of earlier days that was given back on this day.
      *
      * @template T of Sale|Payment
      *

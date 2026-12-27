@@ -3,20 +3,21 @@
 namespace App\Services;
 
 use App\Enums\MovementType;
+use App\Enums\PaidWith;
 use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
+use App\Services\Concerns\CountsCentavos;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/**
- * The only code that saves sales and utang payments. Amounts are compared in whole centavos,
- * because adding up decimals like 0.1 and 0.2 is not exact.
- */
+/** The only code that saves sales and utang payments. */
 class SaleService
 {
+    use CountsCentavos;
+
     public function __construct(private StockService $stock) {}
 
     /**
@@ -105,9 +106,9 @@ class SaleService
     /**
      * @throws ValidationException
      */
-    public function pay(Customer $customer, User $user, string $amount): Payment
+    public function pay(Customer $customer, User $user, string $amount, PaidWith $paidWith = PaidWith::Cash): Payment
     {
-        return DB::transaction(function () use ($customer, $user, $amount): Payment {
+        return DB::transaction(function () use ($customer, $user, $amount, $paidWith): Payment {
             // Locked first, so two payments at the same time can not both use the old balance.
             Customer::query()->lockForUpdate()->findOrFail($customer->id);
             $balance = Customer::query()->withBalance()->findOrFail($customer->id)->balance;
@@ -116,21 +117,11 @@ class SaleService
                 throw ValidationException::withMessages(['amount' => "{$customer->name} only owes ₱".number_format(max(0, (float) $balance), 2).'.']);
             }
 
-            $payment = $customer->payments()->make(['user_id' => $user->id, 'amount' => $amount]);
+            $payment = $customer->payments()->make(['user_id' => $user->id, 'amount' => $amount, 'paid_with' => $paidWith]);
             $payment->store_id = $customer->store_id;
             $payment->save();
 
             return $payment;
         }, attempts: 3);
-    }
-
-    private function centavos(string $pesos): int
-    {
-        return (int) round((float) $pesos * 100);
-    }
-
-    private function pesos(int $centavos): string
-    {
-        return number_format($centavos / 100, 2, '.', '');
     }
 }

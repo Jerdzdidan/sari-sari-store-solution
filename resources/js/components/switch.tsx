@@ -43,13 +43,16 @@ export function SwitchRadios<Value extends string>({
     value,
     options,
     onChange,
+    required,
     className,
 }: {
     legend: string;
     name: string;
-    value: Value;
+    /** Nothing is chosen yet when this is undefined. */
+    value: Value | undefined;
     options: { title: string; value: Value; icon?: LucideIcon }[];
     onChange: (value: Value) => void;
+    required?: boolean;
     className?: string;
 }) {
     return (
@@ -69,6 +72,7 @@ export function SwitchRadios<Value extends string>({
                         value={option}
                         checked={value === option}
                         onChange={() => onChange(option)}
+                        required={required}
                         className="sr-only"
                     />
                     {Icon && <Icon className="size-4" />}

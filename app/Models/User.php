@@ -47,6 +47,20 @@ class User extends Authenticatable
     }
 
     /**
+     * The monthly fee, from 3 days before it is due. Staff do not pay it, so they do not see it.
+     *
+     * @return array{amount: string|null, due_on: string, is_late: bool}|null
+     */
+    public function feeNotice(): ?array
+    {
+        $store = $this->store;
+
+        return $this->isAdmin() && $store?->due_on?->lte(today()->addDays(3))
+            ? ['amount' => $store->monthly_fee, 'due_on' => $store->due_on->toDateString(), 'is_late' => $store->is_late]
+            : null;
+    }
+
+    /**
      * @return BelongsTo<Store, $this>
      */
     public function store(): BelongsTo

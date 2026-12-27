@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\MovementType;
+use App\Enums\StoreType;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Sale;
@@ -23,15 +24,15 @@ class DashboardController extends Controller
             return to_route('stores.index');
         }
 
-        $store = $request->user()->store;
+        if ($request->user()->store?->type === StoreType::Laundry) {
+            return to_route('laundry.index');
+        }
+
         $days = $request->integer('days') === 30 ? 30 : 7;
         $start = CarbonImmutable::today()->subDays($days - 1);
 
         return Inertia::render('dashboard', [
-            // From 3 days before the due date. Staff do not pay the fee, so they do not see it.
-            'fee' => $request->user()->isAdmin() && $store?->due_on?->lte(today()->addDays(3))
-                ? ['amount' => $store->monthly_fee, 'due_on' => $store->due_on->toDateString(), 'is_late' => $store->is_late]
-                : null,
+            'fee' => $request->user()->feeNotice(),
             'days' => $days,
             'soldToday' => (float) Sale::query()->kept()->where('created_at', '>=', today())->sum('total'),
             'salesToday' => Sale::query()->kept()->where('created_at', '>=', today())->count(),

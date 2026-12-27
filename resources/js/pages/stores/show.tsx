@@ -16,6 +16,7 @@ import {
     longDate,
     longDay,
     pausedSince,
+    typeName,
 } from '@/lib/last-active';
 import { cn, peso } from '@/lib/utils';
 import { index, pause, resume } from '@/routes/stores';
@@ -44,7 +45,7 @@ export default function ShowStore({ store, staff, payments, today }: Props) {
                 description={
                     store.paused_at
                         ? pausedSince(store.paused_at)
-                        : lastActive(store.last_active_at)
+                        : `${typeName(store)} · ${lastActive(store)}`
                 }
                 back={{ title: 'Stores', href: index() }}
             >
@@ -75,16 +76,25 @@ export default function ShowStore({ store, staff, payments, today }: Props) {
             </Heading>
 
             <div className="mb-10 grid grid-cols-2 gap-4 md:gap-6 @4xl:grid-cols-4">
+                {store.type === 'laundry' && (
+                    <Figure
+                        label="Labada"
+                        value={peso(store.orders_sum_total ?? 0)}
+                        note={`${store.orders_count.toLocaleString('en-PH')} ${store.orders_count === 1 ? 'order' : 'orders'} in the last 30 days`}
+                    />
+                )}
                 <Figure
                     label="Benta"
                     value={peso(store.sales_sum_total ?? 0)}
                     note="In the last 30 days"
                 />
-                <Figure
-                    label="Sales"
-                    value={store.sales_count.toLocaleString('en-PH')}
-                    note="In the last 30 days"
-                />
+                {store.type === 'sari-sari' && (
+                    <Figure
+                        label="Sales"
+                        value={store.sales_count.toLocaleString('en-PH')}
+                        note="In the last 30 days"
+                    />
+                )}
                 <Figure
                     label="Paninda"
                     value={store.products_count}

@@ -49,11 +49,22 @@ function DialogContent({
   children,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  // Radix gives focus back only to a DialogTrigger, and these dialogs open from code.
+  const opener = React.useRef<HTMLElement | null>(null)
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        onFocus={({ currentTarget, relatedTarget }) => {
+          if (relatedTarget && !currentTarget.contains(relatedTarget)) {
+            // A menu is gone by the time the dialog closes, its button is not.
+            const menu = relatedTarget.closest("[role=menu]")?.getAttribute("aria-labelledby")
+            opener.current = menu ? document.getElementById(menu) : (relatedTarget as HTMLElement)
+          }
+        }}
+        onCloseAutoFocus={() => opener.current?.focus({ preventScroll: true })}
         className={cn(
           "bg-card data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 max-sm:data-[state=open]:slide-in-from-bottom-8 sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:zoom-in-95 fixed inset-x-0 bottom-0 z-50 grid max-h-[92svh] w-full gap-6 overflow-y-auto rounded-t-2xl border p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-lg duration-200 outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-8",
           className

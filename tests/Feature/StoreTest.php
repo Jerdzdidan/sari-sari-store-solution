@@ -2,10 +2,13 @@
 
 use App\Enums\MovementType;
 use App\Enums\Role;
+use App\Enums\StoreType;
 use App\Models\Customer;
+use App\Models\LaundryPrice;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\LaundryService;
 use App\Services\SaleService;
 use App\Services\StockService;
 use Illuminate\Support\Facades\Auth;
@@ -50,9 +53,23 @@ test('the owner adds a store together with its first admin', function () {
     $store = Store::sole();
     $response->assertRedirect(route('stores.show', $store))->assertSessionHasNoErrors();
     $admin = User::firstWhere('username', 'rosa');
-    expect($store->name)->toBe('Tindahan ni Rosa')
+    expect($store)->name->toBe('Tindahan ni Rosa')->type->toBe(StoreType::SariSari)
         ->and($admin)->name->toBe('Rosa Cruz')->role->toBe(Role::Admin)->store_id->toBe($store->id)
         ->and(Hash::check('tindahan-2026', $admin->password))->toBeTrue();
+});
+
+test('the owner chooses what kind of store it is, and can correct it', function () {
+    $this->actingAs(User::factory()->owner()->create());
+
+    $this->post(route('stores.store'), storeInput(['name' => 'Bula Laundry', 'type' => 'laundry']))->assertSessionHasNoErrors();
+    $store = Store::sole();
+    expect($store->type)->toBe(StoreType::Laundry);
+
+    $this->put(route('stores.update', $store), ['name' => 'Bula'])->assertSessionHasNoErrors();
+    expect($store->fresh()->type)->toBe(StoreType::Laundry);
+
+    $this->put(route('stores.update', $store), ['name' => 'Bula', 'type' => 'sari-sari'])->assertSessionHasNoErrors();
+    expect($store->fresh()->type)->toBe(StoreType::SariSari);
 });
 
 test('a store is not saved when its admin is invalid', function (string $field, string $value) {
@@ -65,6 +82,7 @@ test('a store is not saved when its admin is invalid', function (string $field, 
     expect(Store::firstWhere('name', 'Tindahan ni Rosa'))->toBeNull();
 })->with([
     'no store name' => ['name', ''],
+    'an unknown kind of store' => ['type', 'bakery'],
     'no admin name' => ['admin_name', ''],
     'a username of another store' => ['username', 'Taken'],
     'a short password' => ['password', '1234567'],
@@ -89,6 +107,26 @@ test('the owner sees how busy each store is', function () {
         ->where('store.products_count', 1)
         ->has('staff', 1)
         ->missing('staff.0.password'));
+});
+
+test('the owner sees how busy a laundry shop is', function () {
+    $store = Store::factory()->laundry()->create();
+    $staff = User::factory()->for($store)->create();
+    $price = $store->hasMany(LaundryPrice::class)->create(['name' => 'Wash', 'unit' => 'kilo', 'price' => 50]);
+    $laundry = app(LaundryService::class);
+    $take = fn () => $laundry->take($staff, new Customer(['name' => fake()->unique()->name()]), [$price->id => '7'], ['bags' => 1, 'note' => null, 'due_at' => now()]);
+    $this->travelTo(now()->subDays(40), $take);
+    $take();
+    $laundry->cancel($take());
+
+    $response = $this->actingAs(User::factory()->owner()->create())->get(route('stores.show', $store));
+
+    $response->assertInertia(fn (Assert $page) => $page
+        ->where('store.type', 'laundry')
+        ->where('store.orders_count', 1)
+        ->where('store.orders_sum_total', fn ($sum) => (float) $sum === 350.0)
+        ->where('store.last_active_at', null)
+        ->has('store.last_order_at'));
 });
 
 test('the owner lands on the stores and can rename one', function () {
@@ -195,7 +233,10 @@ test('only the owner reaches the stores', function (string $role, string $method
 
 test('the owner has no pages of a store', function (string $route) {
     $this->actingAs(User::factory()->owner()->create())->get(route($route))->assertForbidden();
-})->with(['products.index', 'products.search', 'history', 'sales.index', 'sales.create', 'customers.index', 'staff.index']);
+})->with([
+    'products.index', 'products.search', 'history', 'sales.index', 'sales.create', 'customers.index', 'staff.index',
+    'laundry.index', 'laundry.claimed', 'laundry.create', 'laundry.prices.index',
+]);
 
 test('nobody can become an owner through the account form', function (string $as) {
     $user = User::factory()->{$as}()->create();

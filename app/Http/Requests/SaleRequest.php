@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Customer;
+use App\Http\Requests\Concerns\ChoosesCustomer;
 use App\Models\Sale;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +10,8 @@ use Illuminate\Validation\Rule;
 
 class SaleRequest extends FormRequest
 {
+    use ChoosesCustomer;
+
     /**
      * SaleService checks the products, because their stock and price can change until the moment of the sale.
      *
@@ -17,13 +19,7 @@ class SaleRequest extends FormRequest
      */
     public function rules(): array
     {
-        $ofThisStore = fn ($query) => $query->where('store_id', $this->user()?->store_id);
-
         $onlyForUtang = Rule::excludeIf(! $this->boolean('is_utang'));
-
-        // The first try already added the new customer, so their name is not taken by someone else.
-        $isSentAgain = $this->filled('request_code')
-            && Sale::query()->where('request_code', $this->input('request_code'))->exists();
 
         return [
             'items' => ['required', 'array', 'list', 'max:100'],
@@ -32,15 +28,7 @@ class SaleRequest extends FormRequest
             'total' => ['required', 'decimal:0,2', 'max:99999999.99'],
             // Said out loud, so utang without a customer is an error and never a cash sale.
             'is_utang' => ['required', 'boolean'],
-            'customer_id' => [
-                $onlyForUtang, 'nullable', 'required_without:customer_name', 'integer',
-                Rule::exists(Customer::class, 'id')->where($ofThisStore),
-            ],
-            // Someone who is not on the list yet.
-            'customer_name' => [
-                $onlyForUtang, 'nullable', 'prohibits:customer_id', 'string', 'max:255',
-                ...($isSentAgain ? [] : [Rule::unique(Customer::class, 'name')->where($ofThisStore)]),
-            ],
+            ...array_map(fn (array $rules): array => [$onlyForUtang, ...$rules], $this->customerRules(Sale::class)),
         ];
     }
 
